@@ -94,6 +94,18 @@ chrome.runtime.onStartup.addListener(() => {
   scheduleAlarms();
 });
 
+const openSettingsPage = () => {
+  if (chrome.runtime.openOptionsPage) {
+    chrome.runtime.openOptionsPage();
+  } else {
+    chrome.tabs.create({ url: chrome.runtime.getURL('settings.html') });
+  }
+};
+
+chrome.action.onClicked.addListener(() => {
+  openSettingsPage();
+});
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'reminders:sync') {
     scheduleAlarms().then(() => sendResponse(true));

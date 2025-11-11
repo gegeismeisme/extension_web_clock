@@ -10,7 +10,6 @@ export default defineManifest({
   default_locale: 'en',
   action: {
     default_title: 'WebClock',
-    default_popup: 'popup.html',
   },
   options_ui: {
     page: 'settings.html',
