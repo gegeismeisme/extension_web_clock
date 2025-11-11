@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Clock3, Settings } from 'lucide-react';
 import { useReminderStore } from '../shared/state/reminderStore';
 import { useStoreHydration } from '../shared/hooks/useStoreHydration';
@@ -7,6 +6,7 @@ import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
 import ThemeToggle from '../shared/components/ThemeToggle';
 import { calculateUpcomingEvents } from '../shared/utils/scheduler';
+import { useTranslation } from '../shared/i18n';
 import '../styles/global.css';
 
 const PopupApp = () => {

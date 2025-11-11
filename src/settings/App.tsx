@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { PlusCircle, Upload } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { useReminderStore } from '../shared/state/reminderStore';
 import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
@@ -9,6 +8,7 @@ import ThemeToggle from '../shared/components/ThemeToggle';
 import { useStoreHydration } from '../shared/hooks/useStoreHydration';
 import type { TimetableSlot } from '../shared/types';
 import '../styles/global.css';
+import { useTranslation } from '../shared/i18n';
 
 const weekdays = [
   { value: 1, label: 'Mon' },

@@ -12,7 +12,10 @@ export default defineManifest({
     default_title: 'WebClock',
     default_popup: 'popup.html',
   },
-  options_page: 'settings.html',
+  options_ui: {
+    page: 'settings.html',
+    open_in_tab: true,
+  },
   background: {
     service_worker: 'src/background/index.ts',
     type: 'module',

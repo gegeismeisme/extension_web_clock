@@ -1,6 +1,6 @@
 import { Globe } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import { useReminderStore } from '../state/reminderStore';
+import { useTranslation } from '../i18n';
 
 const languageOptions = [
   { value: 'system', label: 'System / 系统' },
