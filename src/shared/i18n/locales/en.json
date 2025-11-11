@@ -1,0 +1,46 @@
+{
+  "app": {
+    "title": "WebClock",
+    "tagline": "Timetables, countdowns & interval bells",
+    "settings": "Open settings",
+    "upcoming": "Upcoming reminders",
+    "empty": "No reminders scheduled yet"
+  },
+  "common": {
+    "add": "Add",
+    "save": "Save",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "minutes": "minutes",
+    "sound": "Sound",
+    "language": "Language",
+    "theme": "Theme",
+    "leadMinutes": "Lead minutes"
+  },
+  "popup": {
+    "countdown": "Quick countdown",
+    "label": "Label",
+    "duration": "Duration (minutes)",
+    "repeat": "Repeat",
+    "start": "Start",
+    "stop": "Stop"
+  },
+  "settings": {
+    "timetable": "Timetable",
+    "intervals": "Intervals",
+    "sounds": "Sound library",
+    "preferences": "Preferences",
+    "newSlot": "New period",
+    "startTime": "Start time",
+    "endTime": "End time",
+    "weekdays": "Weekdays",
+    "intervalWindow": "Active window",
+    "workMinutes": "Work minutes",
+    "breakMinutes": "Break minutes"
+  },
+  "preferences": {
+    "notifications": "Desktop notifications",
+    "volume": "Master volume",
+    "defaultLead": "Default lead minutes"
+  }
+}

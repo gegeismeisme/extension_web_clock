@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "WebClock",
+    "description": "扩展名称"
+  },
+  "appDescription": {
+    "message": "校园铃声式定时工具，支持倒计时、课表和规律提醒。",
+    "description": "扩展描述"
+  }
+}

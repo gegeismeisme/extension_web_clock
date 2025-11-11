@@ -1,0 +1,64 @@
+export type LanguageCode = 'en' | 'zh';
+
+export type ThemeMode = 'system' | 'light' | 'dark' | 'contrast';
+
+export interface SoundProfile {
+  id: string;
+  label: string;
+  type: 'builtin' | 'custom';
+  description?: string;
+  dataUrl?: string;
+}
+
+export interface CountdownTimer {
+  id: string;
+  label: string;
+  durationMinutes: number;
+  soundId: string;
+  repeat: boolean;
+  running: boolean;
+  nextTrigger?: number;
+  createdAt: number;
+}
+
+export interface TimetableSlot {
+  id: string;
+  label: string;
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  weekdays: number[]; // 0-6
+  leadMinutes: number;
+  soundId: string;
+  category: 'class' | 'break' | 'activity';
+}
+
+export interface IntervalPlan {
+  id: string;
+  label: string;
+  workMinutes: number;
+  breakMinutes: number;
+  startTime: string;
+  endTime: string;
+  weekdays: number[];
+  soundFocusId: string;
+  soundBreakId: string;
+  enabled: boolean;
+}
+
+export interface PreferencesState {
+  language: LanguageCode | 'system';
+  theme: ThemeMode;
+  timezone: string;
+  defaultLeadMinutes: number;
+  notificationsEnabled: boolean;
+  volume: number;
+}
+
+export interface ReminderStoreState {
+  countdowns: CountdownTimer[];
+  timetable: TimetableSlot[];
+  intervals: IntervalPlan[];
+  sounds: SoundProfile[];
+  preferences: PreferencesState;
+  hasHydrated: boolean;
+}

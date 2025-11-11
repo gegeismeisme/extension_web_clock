@@ -1,0 +1,10 @@
+{
+  "appName": {
+    "message": "WebClock",
+    "description": "Extension name"
+  },
+  "appDescription": {
+    "message": "School bell style timers with countdowns, timetables, and interval reminders.",
+    "description": "Extension description"
+  }
+}

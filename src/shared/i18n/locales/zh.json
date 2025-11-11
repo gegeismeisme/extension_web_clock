@@ -1,0 +1,46 @@
+{
+  "app": {
+    "title": "WebClock",
+    "tagline": "课程表提醒 / 倒计时 / 规律铃声",
+    "settings": "打开设置",
+    "upcoming": "即将到来的提醒",
+    "empty": "还没有任何提醒"
+  },
+  "common": {
+    "add": "新增",
+    "save": "保存",
+    "delete": "删除",
+    "cancel": "取消",
+    "minutes": "分钟",
+    "sound": "提示音",
+    "language": "语言",
+    "theme": "主题",
+    "leadMinutes": "提前提醒"
+  },
+  "popup": {
+    "countdown": "快速倒计时",
+    "label": "名称",
+    "duration": "时长（分钟）",
+    "repeat": "循环",
+    "start": "开始",
+    "stop": "停止"
+  },
+  "settings": {
+    "timetable": "课程表",
+    "intervals": "间隔提醒",
+    "sounds": "声音库",
+    "preferences": "偏好设置",
+    "newSlot": "新增课节",
+    "startTime": "开始时间",
+    "endTime": "结束时间",
+    "weekdays": "重复日期",
+    "intervalWindow": "启用时段",
+    "workMinutes": "学习分钟",
+    "breakMinutes": "休息分钟"
+  },
+  "preferences": {
+    "notifications": "桌面通知",
+    "volume": "全局音量",
+    "defaultLead": "默认提前分钟"
+  }
+}
