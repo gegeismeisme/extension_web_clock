@@ -21,7 +21,7 @@
 | Interval plans with multiple daily windows and stats | Done |
 | Sound library with uploads, curated presets, defaults | Done |
 | Notification center UX (badge, upcoming view, history, snooze) | Done |
-| QA automation, accessibility, Lighthouse, packaging assets | In progress (Vitest harness + scheduler specs) |
+| QA automation, accessibility, Lighthouse, packaging assets | In progress (Vitest harness + scheduler specs + packaging script) |
 
 ## 4. Backlog
 - [x] MV3 scaffold and tooling
@@ -50,6 +50,7 @@
 - Audio includes oscillator presets and uploaded base64 assets decoded in the offscreen context.
 - QA harness: `npm run test` executes Vitest (V8 coverage via `@vitest/coverage-v8`) against shared logic.
 - QA & release guide lives at `docs/QA.md` (commands, smoke checklist, release steps).
+- Packaging helper: `npm run package` rebuilds and zips `dist/` to `release/webclock-v*.zip`.
 
 ## 7. Risks and Mitigation
 - **Scheduling drift** - add regression tests for `calculateUpcomingEvents` before QA sprint.
@@ -60,7 +61,7 @@
 ## 8. Next Steps
 1. Expand automated coverage (more unit specs, add smoke E2E) and wire Lighthouse/ARIA checks.
 2. Document QA + release process (test matrix, signing steps, `npm run test` guidance).
-3. Prepare packaging: promo images, manifest review, store description, and changelog template.
+3. Prepare packaging collateral: promo images, manifest review, store description, and changelog template (zip script ready).
 
 ## 9. Outstanding & Upcoming
 - **Testing gap**: persistence/i18n/notification-center flows still lack specs. Goal: cover core Zustand actions + UI-specific hooks.
