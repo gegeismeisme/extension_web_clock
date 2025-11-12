@@ -699,6 +699,16 @@ const SettingsApp = () => {
     alert('Template saved');
   };
 
+  const handleOverwriteTemplate = (templateId: string) => {
+    const template = timetableTemplates.find((tpl) => tpl.id === templateId);
+    if (!template) return;
+    saveTimetableTemplate({
+      ...template,
+      slots: timetable.map((slot) => ({ ...slot })),
+    });
+    alert(t('settings.templateUpdated'));
+  };
+
   const getPlanWindows = useCallback(
     (plan: (typeof intervals)[number]) =>
       plan.windows?.length
@@ -813,19 +823,28 @@ const SettingsApp = () => {
                   {t('settings.applyTemplate')}
                 </button>
                 {!template.builtIn && (
-                  <button
-                    type="button"
-                    className="text-slate-500 inline-flex items-center gap-1"
-                    onClick={() => {
-                      const name = prompt(t('settings.rename') || '', template.name);
-                      if (name) {
-                        saveTimetableTemplate({ ...template, name });
-                      }
-                    }}
-                  >
-                    <Pencil size={12} />
-                    {t('settings.rename')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="text-slate-500 inline-flex items-center gap-1"
+                      onClick={() => handleOverwriteTemplate(template.id)}
+                    >
+                      {t('settings.updateTemplate')}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-slate-500 inline-flex items-center gap-1"
+                      onClick={() => {
+                        const name = prompt(t('settings.rename') || '', template.name);
+                        if (name) {
+                          saveTimetableTemplate({ ...template, name });
+                        }
+                      }}
+                    >
+                      <Pencil size={12} />
+                      {t('settings.rename')}
+                    </button>
+                  </>
                 )}
                 {!template.builtIn && (
                   <button
