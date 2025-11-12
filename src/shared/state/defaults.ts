@@ -1,4 +1,11 @@
-import type { IntervalPlan, PreferencesState, QuickTimerTemplate, SoundProfile, TimetableSlot } from '../types';
+import type {
+  IntervalPlan,
+  PreferencesState,
+  QuickTimerTemplate,
+  SoundProfile,
+  TimetableSlot,
+  TimetableTemplate,
+} from '../types';
 
 export const STORAGE_KEY = 'webclock-state';
 
@@ -93,6 +100,15 @@ export const DEFAULT_QUICK_TEMPLATES: QuickTimerTemplate[] = [
     durationMinutes: 15,
     soundId: 'exercise',
     repeat: false,
+    builtIn: true,
+  },
+];
+
+export const DEFAULT_TIMETABLE_TEMPLATES: TimetableTemplate[] = [
+  {
+    id: 'template-school',
+    name: 'Standard School Day',
+    slots: SAMPLE_TIMETABLE,
     builtIn: true,
   },
 ];

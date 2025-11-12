@@ -1,6 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { AlarmClock, CalendarRange, Music2, PlusCircle, Repeat2, SlidersHorizontal, Upload } from 'lucide-react';
+import { AlarmClock, CalendarRange, Music2, Pencil, PlusCircle, Repeat2, SlidersHorizontal, Upload } from 'lucide-react';
 import { useReminderStore } from '../shared/state/reminderStore';
 import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
@@ -35,6 +35,7 @@ const SettingsApp = () => {
   const sounds = useReminderStore((state) => state.sounds);
   const preferences = useReminderStore((state) => state.preferences);
   const quickTemplates = useReminderStore((state) => state.quickTemplates);
+  const timetableTemplates = useReminderStore((state) => state.timetableTemplates);
 
   const addCountdown = useReminderStore((state) => state.addCountdown);
   const startCountdown = useReminderStore((state) => state.startCountdown);
@@ -52,6 +53,9 @@ const SettingsApp = () => {
   const removeSound = useReminderStore((state) => state.removeSound);
   const saveQuickTemplate = useReminderStore((state) => state.saveQuickTemplate);
   const removeQuickTemplate = useReminderStore((state) => state.removeQuickTemplate);
+  const saveTimetableTemplate = useReminderStore((state) => state.saveTimetableTemplate);
+  const applyTimetableTemplate = useReminderStore((state) => state.applyTimetableTemplate);
+  const removeTimetableTemplate = useReminderStore((state) => state.removeTimetableTemplate);
 
   const [timerDraft, setTimerDraft] = useState({
     label: '',
@@ -401,6 +405,20 @@ const SettingsApp = () => {
     </section>
   );
 
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const handleSaveTemplate = () => {
+    if (!newTemplateName.trim()) {
+      alert('Name is required');
+      return;
+    }
+    saveTimetableTemplate({
+      name: newTemplateName.trim(),
+      slots: timetable.map((slot) => ({ ...slot })),
+    });
+    setNewTemplateName('');
+    alert('Template saved');
+  };
+
   const renderTimetable = () => (
     <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
       <div className="flex items-center justify-between gap-4">
@@ -438,6 +456,71 @@ const SettingsApp = () => {
             className="hidden"
             onChange={handleImportTimetable}
           />
+        </div>
+      </div>
+      <div className="rounded-2xl border border-dashed border-slate-200 p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            className="rounded-2xl border border-slate-200 px-3 py-2 text-sm"
+            placeholder={t('settings.saveCurrentTemplate')}
+            value={newTemplateName}
+            onChange={(event) => setNewTemplateName(event.target.value)}
+          />
+          <button
+            type="button"
+            className="rounded-full bg-primary-500 px-4 py-2 text-sm font-medium text-white shadow-soft disabled:opacity-50"
+            onClick={handleSaveTemplate}
+            disabled={timetable.length === 0}
+          >
+            {t('common.save')}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{t('settings.timetableTemplateDesc')}</p>
+        <div className="mt-4 grid gap-2 md:grid-cols-2">
+          {timetableTemplates.map((template) => (
+            <div
+              key={template.id}
+              className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white/80 px-4 py-3 text-sm text-slate-700"
+            >
+              <div>
+                <p className="font-semibold">{template.name}</p>
+                <p className="text-xs text-slate-400">{template.slots.length} slots</p>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <button
+                  type="button"
+                  className="text-primary-600"
+                  onClick={() => applyTimetableTemplate(template.id)}
+                >
+                  {t('settings.applyTemplate')}
+                </button>
+                {!template.builtIn && (
+                  <button
+                    type="button"
+                    className="text-slate-500 inline-flex items-center gap-1"
+                    onClick={() => {
+                      const name = prompt(t('settings.rename') || '', template.name);
+                      if (name) {
+                        saveTimetableTemplate({ ...template, name });
+                      }
+                    }}
+                  >
+                    <Pencil size={12} />
+                    {t('settings.rename')}
+                  </button>
+                )}
+                {!template.builtIn && (
+                  <button
+                    type="button"
+                    className="text-red-500"
+                    onClick={() => removeTimetableTemplate(template.id)}
+                  >
+                    {t('common.delete')}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
       <form onSubmit={handleSlotSubmit} className="grid gap-4 md:grid-cols-4">

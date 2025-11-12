@@ -32,6 +32,13 @@ export interface TimetableSlot {
   category: 'class' | 'break' | 'activity';
 }
 
+export interface TimetableTemplate {
+  id: string;
+  name: string;
+  slots: TimetableSlot[];
+  builtIn?: boolean;
+}
+
 export interface IntervalPlan {
   id: string;
   label: string;
@@ -69,6 +76,7 @@ export interface ReminderStoreState {
   intervals: IntervalPlan[];
   sounds: SoundProfile[];
   quickTemplates: QuickTimerTemplate[];
+  timetableTemplates: TimetableTemplate[];
   preferences: PreferencesState;
   hasHydrated: boolean;
 }

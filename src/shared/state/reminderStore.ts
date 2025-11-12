@@ -10,6 +10,7 @@ import type {
   ReminderStoreState,
   SoundProfile,
   TimetableSlot,
+  TimetableTemplate,
 } from '../types';
 import { chromeStateStorage } from '../utils/chromeStorage';
 import { generateId } from '../utils/id';
@@ -31,6 +32,9 @@ type ReminderStoreActions = {
   removeSound: (id: string) => void;
   saveQuickTemplate: (template: Omit<QuickTimerTemplate, 'id' | 'builtIn'> & { id?: string }) => void;
   removeQuickTemplate: (id: string) => void;
+  saveTimetableTemplate: (template: Omit<TimetableTemplate, 'id' | 'builtIn'> & { id?: string }) => void;
+  applyTimetableTemplate: (id: string) => void;
+  removeTimetableTemplate: (id: string) => void;
   updatePreferences: (prefs: Partial<PreferencesState>) => void;
   markHydrated: () => void;
 };
@@ -218,6 +222,40 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
           state.quickTemplates = state.quickTemplates.filter((template) => template.id !== id || template.builtIn);
         });
       },
+      saveTimetableTemplate: (template) => {
+        set((state) => {
+          if (template.id) {
+            const existing = state.timetableTemplates.find((t) => t.id === template.id);
+            if (existing) {
+              Object.assign(existing, template);
+              return;
+            }
+          }
+          const newTemplate: TimetableTemplate = {
+            id: template.id ?? generateId('tt'),
+            name: template.name,
+            slots: template.slots,
+            builtIn: false,
+          };
+          state.timetableTemplates.push(newTemplate);
+        });
+      },
+      applyTimetableTemplate: (id) => {
+        set((state) => {
+          const template = state.timetableTemplates.find((t) => t.id === id);
+          if (!template) return;
+          state.timetable = template.slots.map((slot) => ({
+            ...slot,
+            id: generateId('slot'),
+          }));
+        });
+        notifyBackground();
+      },
+      removeTimetableTemplate: (id) => {
+        set((state) => {
+          state.timetableTemplates = state.timetableTemplates.filter((template) => template.id !== id || template.builtIn);
+        });
+      },
       updatePreferences: (prefs) => {
         set((state) => {
           state.preferences = { ...state.preferences, ...prefs };
@@ -240,6 +278,7 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
         intervals: state.intervals,
         sounds: state.sounds,
         quickTemplates: state.quickTemplates,
+        timetableTemplates: state.timetableTemplates,
         preferences: state.preferences,
       }),
       onRehydrateStorage: () => (state, error) => {
