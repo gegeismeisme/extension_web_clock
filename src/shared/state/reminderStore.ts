@@ -6,6 +6,7 @@ import type {
   CountdownTimer,
   IntervalPlan,
   PreferencesState,
+  QuickTimerTemplate,
   ReminderStoreState,
   SoundProfile,
   TimetableSlot,
@@ -26,6 +27,8 @@ type ReminderStoreActions = {
   removeInterval: (id: string) => void;
   upsertSound: (sound: Omit<SoundProfile, 'id'> & { id?: string }) => void;
   removeSound: (id: string) => void;
+  saveQuickTemplate: (template: Omit<QuickTimerTemplate, 'id' | 'builtIn'> & { id?: string }) => void;
+  removeQuickTemplate: (id: string) => void;
   updatePreferences: (prefs: Partial<PreferencesState>) => void;
   markHydrated: () => void;
 };
@@ -176,6 +179,31 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
         });
         notifyBackground();
       },
+      saveQuickTemplate: (template) => {
+        set((state) => {
+          if (template.id) {
+            const existing = state.quickTemplates.find((t) => t.id === template.id);
+            if (existing) {
+              Object.assign(existing, template);
+              return;
+            }
+          }
+          const newTemplate: QuickTimerTemplate = {
+            id: template.id ?? generateId('qt'),
+            label: template.label,
+            durationMinutes: template.durationMinutes,
+            soundId: template.soundId,
+            repeat: template.repeat,
+            builtIn: false,
+          };
+          state.quickTemplates.push(newTemplate);
+        });
+      },
+      removeQuickTemplate: (id) => {
+        set((state) => {
+          state.quickTemplates = state.quickTemplates.filter((template) => template.id !== id || template.builtIn);
+        });
+      },
       updatePreferences: (prefs) => {
         set((state) => {
           state.preferences = { ...state.preferences, ...prefs };
@@ -197,6 +225,7 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
         timetable: state.timetable,
         intervals: state.intervals,
         sounds: state.sounds,
+        quickTemplates: state.quickTemplates,
         preferences: state.preferences,
       }),
       onRehydrateStorage: () => (state, error) => {

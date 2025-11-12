@@ -1,4 +1,4 @@
-import type { IntervalPlan, PreferencesState, SoundProfile, TimetableSlot } from '../types';
+import type { IntervalPlan, PreferencesState, QuickTimerTemplate, SoundProfile, TimetableSlot } from '../types';
 
 export const STORAGE_KEY = 'webclock-state';
 
@@ -67,5 +67,32 @@ export const SAMPLE_INTERVALS: IntervalPlan[] = [
     soundFocusId: 'bell',
     soundBreakId: 'chime',
     enabled: true,
+  },
+];
+
+export const DEFAULT_QUICK_TEMPLATES: QuickTimerTemplate[] = [
+  {
+    id: 'template-focus',
+    label: 'Focus 25',
+    durationMinutes: 25,
+    soundId: 'chime',
+    repeat: false,
+    builtIn: true,
+  },
+  {
+    id: 'template-short-break',
+    label: 'Break 5',
+    durationMinutes: 5,
+    soundId: 'bell',
+    repeat: false,
+    builtIn: true,
+  },
+  {
+    id: 'template-long-break',
+    label: 'Break 15',
+    durationMinutes: 15,
+    soundId: 'exercise',
+    repeat: false,
+    builtIn: true,
   },
 ];

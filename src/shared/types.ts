@@ -45,6 +45,15 @@ export interface IntervalPlan {
   enabled: boolean;
 }
 
+export interface QuickTimerTemplate {
+  id: string;
+  label: string;
+  durationMinutes: number;
+  soundId: string;
+  repeat: boolean;
+  builtIn?: boolean;
+}
+
 export interface PreferencesState {
   language: LanguageCode | 'system';
   theme: ThemeMode;
@@ -59,6 +68,7 @@ export interface ReminderStoreState {
   timetable: TimetableSlot[];
   intervals: IntervalPlan[];
   sounds: SoundProfile[];
+  quickTemplates: QuickTimerTemplate[];
   preferences: PreferencesState;
   hasHydrated: boolean;
 }

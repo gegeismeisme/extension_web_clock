@@ -27,6 +27,7 @@ const PopupApp = () => {
     timetable: state.timetable,
     intervals: state.intervals,
     sounds: state.sounds,
+    quickTemplates: state.quickTemplates,
     preferences: state.preferences,
     hasHydrated: state.hasHydrated,
   }));

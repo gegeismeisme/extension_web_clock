@@ -1,6 +1,6 @@
-import { useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { PlusCircle, Upload } from 'lucide-react';
+import { AlarmClock, CalendarRange, Music2, PlusCircle, Repeat2, SlidersHorizontal, Upload } from 'lucide-react';
 import { useReminderStore } from '../shared/state/reminderStore';
 import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
@@ -24,10 +24,20 @@ const SettingsApp = () => {
   const { t } = useTranslation();
   usePreferences();
   const hydrated = useStoreHydration();
+  const uploaderRef = useRef<HTMLInputElement | null>(null);
+  const [activeNav, setActiveNav] = useState<'quick' | 'timetable' | 'intervals' | 'sounds' | 'preferences'>('quick');
+
+  const countdowns = useReminderStore((state) => state.countdowns);
   const timetable = useReminderStore((state) => state.timetable);
   const intervals = useReminderStore((state) => state.intervals);
   const sounds = useReminderStore((state) => state.sounds);
   const preferences = useReminderStore((state) => state.preferences);
+  const quickTemplates = useReminderStore((state) => state.quickTemplates);
+
+  const addCountdown = useReminderStore((state) => state.addCountdown);
+  const startCountdown = useReminderStore((state) => state.startCountdown);
+  const stopCountdown = useReminderStore((state) => state.stopCountdown);
+  const removeCountdown = useReminderStore((state) => state.removeCountdown);
   const upsertTimetableSlot = useReminderStore((state) => state.upsertTimetableSlot);
   const removeTimetableSlot = useReminderStore((state) => state.removeTimetableSlot);
   const upsertIntervalPlan = useReminderStore((state) => state.upsertIntervalPlan);
@@ -35,6 +45,17 @@ const SettingsApp = () => {
   const removeInterval = useReminderStore((state) => state.removeInterval);
   const updatePreferences = useReminderStore((state) => state.updatePreferences);
   const upsertSound = useReminderStore((state) => state.upsertSound);
+  const removeSound = useReminderStore((state) => state.removeSound);
+  const saveQuickTemplate = useReminderStore((state) => state.saveQuickTemplate);
+  const removeQuickTemplate = useReminderStore((state) => state.removeQuickTemplate);
+
+  const [timerDraft, setTimerDraft] = useState({
+    label: '',
+    durationMinutes: 30,
+    repeat: false,
+    soundId: sounds[0]?.id ?? 'chime',
+  });
+  const [saveTemplate, setSaveTemplate] = useState(false);
 
   const [slotDraft, setSlotDraft] = useState<Partial<TimetableSlot>>({
     label: '',
@@ -56,6 +77,67 @@ const SettingsApp = () => {
     soundFocusId: sounds[1]?.id ?? sounds[0]?.id ?? 'bell',
     soundBreakId: sounds[0]?.id ?? 'chime',
   });
+
+  useEffect(() => {
+    setTimerDraft((prev) => ({ ...prev, soundId: prev.soundId ?? sounds[0]?.id ?? 'chime' }));
+  }, [sounds]);
+
+  const navItems = useMemo(
+    () => [
+      { id: 'quick', icon: AlarmClock, label: t('settings.quickTimers'), description: t('settings.quickTimersDesc') },
+      { id: 'timetable', icon: CalendarRange, label: t('settings.timetable'), description: t('settings.timetableDesc') },
+      { id: 'intervals', icon: Repeat2, label: t('settings.intervals'), description: t('settings.intervalsDesc') },
+      { id: 'sounds', icon: Music2, label: t('settings.sounds'), description: t('settings.soundsDesc') },
+      { id: 'preferences', icon: SlidersHorizontal, label: t('settings.preferences'), description: t('settings.preferencesDesc') },
+    ],
+    [t],
+  );
+
+  const handleTimerSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!timerDraft.label) return;
+    const timerId = addCountdown({
+      label: timerDraft.label,
+      durationMinutes: timerDraft.durationMinutes,
+      soundId: timerDraft.soundId,
+      repeat: timerDraft.repeat,
+    });
+    startCountdown(timerId);
+    if (saveTemplate) {
+      saveQuickTemplate({
+        label: timerDraft.label,
+        durationMinutes: timerDraft.durationMinutes,
+        soundId: timerDraft.soundId,
+        repeat: timerDraft.repeat,
+      });
+      setSaveTemplate(false);
+    }
+    setTimerDraft((prev) => ({ ...prev, label: '' }));
+  };
+
+  const launchTemplate = (templateId: string) => {
+    const template = quickTemplates.find((item) => item.id === templateId);
+    if (!template) return;
+    const timerId = addCountdown({
+      label: template.label,
+      durationMinutes: template.durationMinutes,
+      soundId: template.soundId,
+      repeat: template.repeat,
+    });
+    startCountdown(timerId);
+  };
+
+  const fillFromTemplate = (templateId: string) => {
+    const template = quickTemplates.find((item) => item.id === templateId);
+    if (!template) return;
+    setTimerDraft({
+      label: template.label,
+      durationMinutes: template.durationMinutes,
+      soundId: template.soundId,
+      repeat: template.repeat,
+    });
+    setActiveNav('quick');
+  };
 
   const handleSlotSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -94,301 +176,519 @@ const SettingsApp = () => {
           dataUrl,
           description: `${Math.round(file.size / 1024)} KB`,
         });
+        if (uploaderRef.current) uploaderRef.current.value = '';
       }
     };
     reader.readAsDataURL(file);
   };
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-8 px-6 py-8">
-      <header className="rounded-3xl bg-gradient-to-r from-primary-500 via-primary-600 to-primary-700 p-8 text-white shadow-2xl">
-        <p className="text-sm uppercase tracking-wider text-white/70">WebClock</p>
-        <h1 className="text-3xl font-bold">Design your school bell & focus cycles</h1>
-        <p className="mt-2 max-w-2xl text-white/80">
-          {t('app.tagline')} - {t('settings.timetable')} / {t('settings.intervals')} / {t('settings.sounds')}
-        </p>
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <LanguageSwitcher />
-          <ThemeToggle />
-        </div>
-      </header>
+  const renderQuickTimers = () => (
+    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-800">{t('settings.quickTimers')}</h2>
+        <p className="text-sm text-slate-500">{t('settings.quickTimersDesc')}</p>
+      </div>
+      <form onSubmit={handleTimerSubmit} className="grid gap-4 md:grid-cols-4">
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('popup.label')}
+          <input
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={timerDraft.label}
+            onChange={(event) => setTimerDraft((prev) => ({ ...prev, label: event.target.value }))}
+            required
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('popup.duration')}
+          <input
+            type="number"
+            min={1}
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={timerDraft.durationMinutes}
+            onChange={(event) => setTimerDraft((prev) => ({ ...prev, durationMinutes: Number(event.target.value) }))}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('common.sound')}
+          <select
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={timerDraft.soundId}
+            onChange={(event) => setTimerDraft((prev) => ({ ...prev, soundId: event.target.value }))}
+          >
+            {sounds.map((sound) => (
+              <option key={sound.id} value={sound.id}>
+                {sound.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-500">
+          <input
+            type="checkbox"
+            checked={timerDraft.repeat}
+            onChange={(event) => setTimerDraft((prev) => ({ ...prev, repeat: event.target.checked }))}
+          />
+          {t('popup.repeat')}
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-500">
+          <input type="checkbox" checked={saveTemplate} onChange={(event) => setSaveTemplate(event.target.checked)} />
+          {t('settings.saveTemplate')}
+        </label>
+        <button
+          type="submit"
+          className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
+        >
+          <PlusCircle size={16} />
+          {t('settings.quickCreate')}
+        </button>
+      </form>
 
-      <main className="space-y-8">
-        <section className="rounded-3xl border border-slate-100 bg-white/80 p-6 shadow-soft backdrop-blur">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-700">{t('settings.timetable')}</h2>
-            <span className="text-xs uppercase tracking-widest text-slate-400">{t('settings.newSlot')}</span>
-          </div>
-          <form onSubmit={handleSlotSubmit} className="grid gap-4 md:grid-cols-4">
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('popup.label')}
-              <input
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={slotDraft.label ?? ''}
-                onChange={(event) => setSlotDraft((prev) => ({ ...prev, label: event.target.value }))}
-                required
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('settings.startTime')}
-              <input
-                type="time"
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={slotDraft.startTime}
-                onChange={(event) => setSlotDraft((prev) => ({ ...prev, startTime: event.target.value }))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('settings.endTime')}
-              <input
-                type="time"
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={slotDraft.endTime}
-                onChange={(event) => setSlotDraft((prev) => ({ ...prev, endTime: event.target.value }))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('common.sound')}
-              <select
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={slotDraft.soundId}
-                onChange={(event) => setSlotDraft((prev) => ({ ...prev, soundId: event.target.value }))}
-              >
-                {sounds.map((sound) => (
-                  <option key={sound.id} value={sound.id}>
-                    {sound.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="col-span-full flex flex-wrap gap-2">
-              {weekdays.map((day) => (
-                <button
-                  type="button"
-                  key={day.value}
-                  className={`rounded-full px-3 py-1 text-xs ${
-                    slotDraft.weekdays?.includes(day.value)
-                      ? 'bg-primary-500 text-white'
-                      : 'border border-slate-200 text-slate-500'
-                  }`}
-                  onClick={() => toggleWeekday(day.value)}
-                >
-                  {day.label}
-                </button>
-              ))}
+      <div className="space-y-3">
+        {hydrated && countdowns.length === 0 && <p className="text-sm text-slate-400">{t('settings.quickEmpty')}</p>}
+        {countdowns.map((timer) => (
+          <div key={timer.id} className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/80 px-4 py-3 text-sm text-slate-700">
+            <div>
+              <p className="font-semibold">{timer.label}</p>
+              <p className="text-xs text-slate-400">
+                {timer.durationMinutes} {t('common.minutes')} · {timer.repeat ? t('popup.repeat') : 'One-off'}
+              </p>
             </div>
-            <button
-              type="submit"
-              className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
-            >
-              <PlusCircle size={16} />
-              {t('common.add')}
-            </button>
-          </form>
+            <div className="flex items-center gap-3 text-xs">
+              {timer.running ? (
+                <button className="text-red-500" type="button" onClick={() => stopCountdown(timer.id)}>
+                  {t('popup.stop')}
+                </button>
+              ) : (
+                <button className="text-primary-600" type="button" onClick={() => startCountdown(timer.id)}>
+                  {t('popup.start')}
+                </button>
+              )}
+              <button className="text-slate-400" type="button" onClick={() => removeCountdown(timer.id)}>
+                {t('common.delete')}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
 
-          <div className="mt-6 space-y-3">
-            {hydrated &&
-              timetable.map((slot) => (
-                <div
-                  key={slot.id}
-                  className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/60 px-4 py-3 text-sm text-slate-600"
-                >
-                  <div>
-                    <p className="font-semibold">{slot.label}</p>
-                    <p className="text-xs text-slate-400">
-                      {slot.startTime} - {slot.endTime} / {slot.weekdays.length} days / {slot.leadMinutes}
-                      {t('common.minutes')} {t('common.leadMinutes')}
-                    </p>
-                  </div>
+      <div className="rounded-2xl border border-dashed border-slate-200 p-4">
+        <p className="text-sm font-semibold text-slate-700">{t('settings.quickTemplates')}</p>
+        <p className="text-xs text-slate-500">{t('settings.quickTemplatesDesc')}</p>
+        <div className="mt-3 grid gap-2 md:grid-cols-2">
+          {quickTemplates.map((template) => (
+            <div
+              key={template.id}
+              className="rounded-2xl border border-slate-100 bg-white/70 px-4 py-3 text-sm text-slate-700"
+            >
+              <p className="font-semibold">{template.label}</p>
+              <p className="text-xs text-slate-400">
+                {template.durationMinutes} {t('common.minutes')} · {template.repeat ? t('popup.repeat') : 'One-off'}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                <button className="text-primary-600" type="button" onClick={() => launchTemplate(template.id)}>
+                  {t('settings.templateStart')}
+                </button>
+                <button className="text-slate-500" type="button" onClick={() => fillFromTemplate(template.id)}>
+                  {t('settings.templateUse')}
+                </button>
+                {!template.builtIn && (
                   <button
+                    className="text-red-500"
                     type="button"
-                    className="text-xs text-red-500"
-                    onClick={() => removeTimetableSlot(slot.id)}
+                    onClick={() => removeQuickTemplate(template.id)}
                   >
                     {t('common.delete')}
                   </button>
-                </div>
-              ))}
-          </div>
-        </section>
-
-        <section className="rounded-3xl border border-slate-100 bg-white/80 p-6 shadow-soft">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-700">{t('settings.intervals')}</h2>
-            <span className="text-xs uppercase tracking-widest text-slate-400">Pomodoro / Class</span>
-          </div>
-          <form onSubmit={handleIntervalSubmit} className="grid gap-4 md:grid-cols-3">
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('popup.label')}
-              <input
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={intervalDraft.label}
-                onChange={(event) => setIntervalDraft((prev) => ({ ...prev, label: event.target.value }))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('settings.workMinutes')}
-              <input
-                type="number"
-                min={1}
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={intervalDraft.workMinutes}
-                onChange={(event) => setIntervalDraft((prev) => ({ ...prev, workMinutes: Number(event.target.value) }))}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('settings.breakMinutes')}
-              <input
-                type="number"
-                min={1}
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={intervalDraft.breakMinutes}
-                onChange={(event) =>
-                  setIntervalDraft((prev) => ({ ...prev, breakMinutes: Number(event.target.value) }))
-                }
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              {t('settings.intervalWindow')}
-              <div className="flex gap-2">
-                <input
-                  type="time"
-                  className="w-full rounded-2xl border border-slate-200 px-3 py-2"
-                  value={intervalDraft.startTime}
-                  onChange={(event) => setIntervalDraft((prev) => ({ ...prev, startTime: event.target.value }))}
-                />
-                <input
-                  type="time"
-                  className="w-full rounded-2xl border border-slate-200 px-3 py-2"
-                  value={intervalDraft.endTime}
-                  onChange={(event) => setIntervalDraft((prev) => ({ ...prev, endTime: event.target.value }))}
-                />
+                )}
               </div>
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              Focus sound
-              <select
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={intervalDraft.soundFocusId}
-                onChange={(event) => setIntervalDraft((prev) => ({ ...prev, soundFocusId: event.target.value }))}
-              >
-                {sounds.map((sound) => (
-                  <option key={sound.id} value={sound.id}>
-                    {sound.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-500">
-              Break sound
-              <select
-                className="rounded-2xl border border-slate-200 px-3 py-2"
-                value={intervalDraft.soundBreakId}
-                onChange={(event) => setIntervalDraft((prev) => ({ ...prev, soundBreakId: event.target.value }))}
-              >
-                {sounds.map((sound) => (
-                  <option key={sound.id} value={sound.id}>
-                    {sound.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="submit"
-              className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
-            >
-              <PlusCircle size={16} />
-              {t('common.add')}
-            </button>
-          </form>
-
-          <div className="mt-6 space-y-3">
-            {intervals.map((plan) => (
-              <div
-                key={plan.id}
-                className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/50 px-4 py-3 text-sm text-slate-600"
-              >
-                <div>
-                  <p className="font-semibold">{plan.label}</p>
-                  <p className="text-xs text-slate-400">
-                    {plan.workMinutes}/{plan.breakMinutes} - {plan.startTime}-{plan.endTime}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1 text-xs text-slate-500">
-                    <input
-                      type="checkbox"
-                      checked={plan.enabled}
-                      onChange={(event) => toggleInterval(plan.id, event.target.checked)}
-                    />
-                    Active
-                  </label>
-                  <button type="button" className="text-xs text-red-500" onClick={() => removeInterval(plan.id)}>
-                    {t('common.delete')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-3xl border border-slate-100 bg-white/80 p-6 shadow-soft">
-            <h2 className="text-lg font-semibold text-slate-700">{t('settings.sounds')}</h2>
-            <p className="text-sm text-slate-500">Upload campus anthem or exercise track</p>
-            <label className="mt-4 flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-primary-400 bg-primary-50 py-4 text-primary-600">
-              <Upload size={16} />
-              <span>Upload audio</span>
-              <input type="file" accept="audio/*" className="hidden" onChange={handleSoundUpload} />
-            </label>
-            <div className="mt-4 space-y-2 text-sm text-slate-600">
-              {sounds.map((sound) => (
-                <div key={sound.id} className="flex items-center justify-between rounded-2xl border border-slate-100 px-3 py-2">
-                  <div>
-                    <p className="font-medium">{sound.label}</p>
-                    <p className="text-xs text-slate-400">{sound.description ?? sound.type}</p>
-                  </div>
-                </div>
-              ))}
             </div>
-          </div>
+          ))}
+        </div>
+        {quickTemplates.length === 0 && (
+          <p className="mt-3 text-xs text-slate-400">{t('settings.templateEmpty')}</p>
+        )}
+      </div>
+    </section>
+  );
 
-  <div className="rounded-3xl border border-slate-100 bg-white/80 p-6 shadow-soft">
-            <h2 className="text-lg font-semibold text-slate-700">{t('settings.preferences')}</h2>
-            <div className="mt-4 space-y-4 text-sm text-slate-600">
-              <label className="flex items-center justify-between">
-                {t('preferences.notifications')}
+  const renderTimetable = () => (
+    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">{t('settings.timetable')}</h2>
+          <p className="text-sm text-slate-500">{t('settings.timetableDesc')}</p>
+        </div>
+        <span className="text-xs uppercase tracking-widest text-slate-400">{t('settings.newSlot')}</span>
+      </div>
+      <form onSubmit={handleSlotSubmit} className="grid gap-4 md:grid-cols-4">
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('popup.label')}
+          <input
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={slotDraft.label ?? ''}
+            onChange={(event) => setSlotDraft((prev) => ({ ...prev, label: event.target.value }))}
+            required
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('settings.startTime')}
+          <input
+            type="time"
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={slotDraft.startTime}
+            onChange={(event) => setSlotDraft((prev) => ({ ...prev, startTime: event.target.value }))}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('settings.endTime')}
+          <input
+            type="time"
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={slotDraft.endTime}
+            onChange={(event) => setSlotDraft((prev) => ({ ...prev, endTime: event.target.value }))}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('common.sound')}
+          <select
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={slotDraft.soundId}
+            onChange={(event) => setSlotDraft((prev) => ({ ...prev, soundId: event.target.value }))}
+          >
+            {sounds.map((sound) => (
+              <option key={sound.id} value={sound.id}>
+                {sound.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="col-span-full flex flex-wrap gap-2">
+          {weekdays.map((day) => (
+            <button
+              type="button"
+              key={day.value}
+              className={`rounded-full px-3 py-1 text-xs ${
+                slotDraft.weekdays?.includes(day.value)
+                  ? 'bg-primary-500 text-white'
+                  : 'border border-slate-200 text-slate-500'
+              }`}
+              onClick={() => toggleWeekday(day.value)}
+            >
+              {day.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="submit"
+          className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
+        >
+          <PlusCircle size={16} />
+          {t('common.add')}
+        </button>
+      </form>
+
+      <div className="space-y-3">
+        {hydrated &&
+          timetable.map((slot) => (
+            <div
+              key={slot.id}
+              className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/80 px-4 py-3 text-sm text-slate-700"
+            >
+              <div>
+                <p className="font-semibold">{slot.label}</p>
+                <p className="text-xs text-slate-400">
+                  {slot.startTime} - {slot.endTime} · {slot.weekdays.length} days · {slot.leadMinutes}
+                  {t('common.minutes')} {t('common.leadMinutes')}
+                </p>
+              </div>
+              <button type="button" className="text-xs text-red-500" onClick={() => removeTimetableSlot(slot.id)}>
+                {t('common.delete')}
+              </button>
+            </div>
+          ))}
+      </div>
+    </section>
+  );
+
+  const renderIntervals = () => (
+    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">{t('settings.intervals')}</h2>
+          <p className="text-sm text-slate-500">{t('settings.intervalsDesc')}</p>
+        </div>
+        <span className="text-xs uppercase tracking-widest text-slate-400">Pomodoro / Class</span>
+      </div>
+      <form onSubmit={handleIntervalSubmit} className="grid gap-4 md:grid-cols-3">
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('popup.label')}
+          <input
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={intervalDraft.label}
+            onChange={(event) => setIntervalDraft((prev) => ({ ...prev, label: event.target.value }))}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('settings.workMinutes')}
+          <input
+            type="number"
+            min={1}
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={intervalDraft.workMinutes}
+            onChange={(event) => setIntervalDraft((prev) => ({ ...prev, workMinutes: Number(event.target.value) }))}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          {t('settings.breakMinutes')}
+          <input
+            type="number"
+            min={1}
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={intervalDraft.breakMinutes}
+            onChange={(event) => setIntervalDraft((prev) => ({ ...prev, breakMinutes: Number(event.target.value) }))}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500 md:col-span-3">
+          {t('settings.intervalWindow')}
+          <div className="flex gap-2">
+            <input
+              type="time"
+              className="flex-1 rounded-2xl border border-slate-200 px-3 py-2"
+              value={intervalDraft.startTime}
+              onChange={(event) => setIntervalDraft((prev) => ({ ...prev, startTime: event.target.value }))}
+            />
+            <input
+              type="time"
+              className="flex-1 rounded-2xl border border-slate-200 px-3 py-2"
+              value={intervalDraft.endTime}
+              onChange={(event) => setIntervalDraft((prev) => ({ ...prev, endTime: event.target.value }))}
+            />
+          </div>
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          Focus sound
+          <select
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={intervalDraft.soundFocusId}
+            onChange={(event) => setIntervalDraft((prev) => ({ ...prev, soundFocusId: event.target.value }))}
+          >
+            {sounds.map((sound) => (
+              <option key={sound.id} value={sound.id}>
+                {sound.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-500">
+          Break sound
+          <select
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={intervalDraft.soundBreakId}
+            onChange={(event) => setIntervalDraft((prev) => ({ ...prev, soundBreakId: event.target.value }))}
+          >
+            {sounds.map((sound) => (
+              <option key={sound.id} value={sound.id}>
+                {sound.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="submit"
+          className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
+        >
+          <PlusCircle size={16} />
+          {t('common.add')}
+        </button>
+      </form>
+
+      <div className="space-y-3">
+        {intervals.map((plan) => (
+          <div
+            key={plan.id}
+            className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/80 px-4 py-3 text-sm text-slate-700"
+          >
+            <div>
+              <p className="font-semibold">{plan.label}</p>
+              <p className="text-xs text-slate-400">
+                {plan.workMinutes}/{plan.breakMinutes} · {plan.startTime}-{plan.endTime}
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-1 text-xs text-slate-500">
                 <input
                   type="checkbox"
-                  checked={preferences.notificationsEnabled}
-                  onChange={(event) => updatePreferences({ notificationsEnabled: event.target.checked })}
+                  checked={plan.enabled}
+                  onChange={(event) => toggleInterval(plan.id, event.target.checked)}
                 />
+                Active
               </label>
-              <label className="flex flex-col gap-1">
-                {t('preferences.volume')}
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={preferences.volume}
-                  onChange={(event) => updatePreferences({ volume: Number(event.target.value) })}
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                {t('preferences.defaultLead')}
-                <input
-                  type="number"
-                  min={0}
-                  className="rounded-2xl border border-slate-200 px-3 py-2"
-                  value={preferences.defaultLeadMinutes}
-                  onChange={(event) => updatePreferences({ defaultLeadMinutes: Number(event.target.value) })}
-                />
-              </label>
+              <button type="button" className="text-xs text-red-500" onClick={() => removeInterval(plan.id)}>
+                {t('common.delete')}
+              </button>
             </div>
           </div>
-        </section>
-      </main>
+        ))}
+      </div>
+    </section>
+  );
+
+  const renderSounds = () => (
+    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">{t('settings.sounds')}</h2>
+          <p className="text-sm text-slate-500">{t('settings.soundsDesc')}</p>
+        </div>
+        <button
+          type="button"
+          className="flex items-center gap-2 rounded-full border border-dashed border-primary-300 px-3 py-1 text-sm text-primary-600"
+          onClick={() => uploaderRef.current?.click()}
+        >
+          <Upload size={14} /> Upload
+        </button>
+      </div>
+      <div className="space-y-2 text-sm text-slate-500">
+        {sounds.map((sound) => (
+          <div key={sound.id} className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white/90 px-4 py-3">
+            <div>
+              <p className="font-semibold text-slate-700">{sound.label}</p>
+              <p className="text-xs text-slate-400">{sound.description ?? sound.type}</p>
+            </div>
+            {sound.type === 'custom' && (
+              <button type="button" className="text-xs text-red-500" onClick={() => removeSound(sound.id)}>
+                {t('common.delete')}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+
+  const renderPreferences = () => (
+    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-800">{t('settings.preferences')}</h2>
+        <p className="text-sm text-slate-500">{t('settings.preferencesDesc')}</p>
+      </div>
+      <label className="flex items-center justify-between text-sm text-slate-600">
+        {t('preferences.notifications')}
+        <input
+          type="checkbox"
+          checked={preferences.notificationsEnabled}
+          onChange={(event) => updatePreferences({ notificationsEnabled: event.target.checked })}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm text-slate-600">
+        {t('preferences.volume')}
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={preferences.volume}
+          onChange={(event) => updatePreferences({ volume: Number(event.target.value) })}
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm text-slate-600">
+        {t('preferences.defaultLead')}
+        <input
+          type="number"
+          min={0}
+          className="rounded-2xl border border-slate-200 px-3 py-2"
+          value={preferences.defaultLeadMinutes}
+          onChange={(event) => updatePreferences({ defaultLeadMinutes: Number(event.target.value) })}
+        />
+      </label>
+    </section>
+  );
+
+  const renderActiveSection = () => {
+    switch (activeNav) {
+      case 'quick':
+        return renderQuickTimers();
+      case 'timetable':
+        return renderTimetable();
+      case 'intervals':
+        return renderIntervals();
+      case 'sounds':
+        return renderSounds();
+      case 'preferences':
+        return renderPreferences();
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 text-slate-700">
+      <aside className="hidden w-72 border-r border-slate-200 bg-white/80 p-6 lg:block">
+        <p className="text-xs uppercase tracking-widest text-slate-400">{t('settings.navigator')}</p>
+        <div className="mt-4 space-y-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveNav(item.id as typeof activeNav)}
+                className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                  isActive ? 'border-primary-200 bg-primary-50 text-primary-700' : 'border-transparent hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Icon size={16} />
+                  {item.label}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">{item.description}</p>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
+      <div className="flex-1">
+        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 px-6 py-4 backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-slate-400">WebClock</p>
+              <h1 className="text-2xl font-semibold text-slate-800">{t('app.tagline')}</h1>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <LanguageSwitcher />
+              <ThemeToggle />
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-full border border-primary-300 px-3 py-1 text-sm font-medium text-primary-600"
+                onClick={() => uploaderRef.current?.click()}
+              >
+                <Upload size={14} />
+                {t('settings.sounds')}
+              </button>
+            </div>
+          </div>
+          <input ref={uploaderRef} type="file" accept="audio/*" className="hidden" onChange={handleSoundUpload} />
+        </header>
+        <main className="space-y-6 px-6 py-8">
+          <div className="grid gap-3 lg:hidden">
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveNav(item.id as typeof activeNav)}
+                className={`rounded-2xl border px-4 py-3 text-left text-sm ${
+                  activeNav === item.id ? 'border-primary-200 bg-primary-50 text-primary-700' : 'border-slate-200'
+                }`}
+              >
+                <div className="font-semibold">{item.label}</div>
+                <p className="text-xs text-slate-500">{item.description}</p>
+              </button>
+            ))}
+          </div>
+          {renderActiveSection()}
+        </main>
+      </div>
     </div>
   );
 };
