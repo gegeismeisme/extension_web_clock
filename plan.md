@@ -21,7 +21,7 @@
 | Interval plans with multiple daily windows and stats | Done |
 | Sound library with uploads, curated presets, defaults | Done |
 | Notification center UX (badge, upcoming view, history, snooze) | Done |
-| QA automation, accessibility, Lighthouse, packaging assets | Planned |
+| QA automation, accessibility, Lighthouse, packaging assets | In progress (Vitest harness + scheduler specs) |
 
 ## 4. Backlog
 - [x] MV3 scaffold and tooling
@@ -33,7 +33,7 @@
 - [x] Interval planner and focus stats
 - [x] Sound library upgrade (preview, curated tones, defaults)
 - [x] Notification center UX (badge, vibration, upcoming list, history, snooze)
-- [ ] QA suites (unit, smoke E2E) plus Lighthouse and ARIA pass
+- [ ] QA suites (unit, smoke E2E) plus Lighthouse and ARIA pass _(Vitest harness started)_
 - [ ] Packaging (promo assets, manifest polish, store copy)
 
 ## 5. Roadmap
@@ -48,6 +48,7 @@
 - The service worker schedules alarms/notifications and streams playback through an offscreen page.
 - The UI is a single React 19 + Tailwind app rendered inside `settings.html`, with bilingual copy via a custom i18n provider.
 - Audio includes oscillator presets and uploaded base64 assets decoded in the offscreen context.
+- QA harness: `npm run test` executes Vitest (V8 coverage via `@vitest/coverage-v8`) against shared logic.
 
 ## 7. Risks and Mitigation
 - **Scheduling drift** - add regression tests for `calculateUpcomingEvents` before QA sprint.
@@ -56,6 +57,6 @@
 - **Sync quota** - user audio lives in sync storage, so expose sizes and pruning hints in the sounds UI.
 
 ## 8. Next Steps
-1. Stand up targeted unit/E2E coverage plus Lighthouse and ARIA checks.
-2. Prepare packaging: promo images, manifest review, store description, and changelog template.
-3. Document QA + release process (test matrix, signing steps).
+1. Expand automated coverage (more unit specs, add smoke E2E) and wire Lighthouse/ARIA checks.
+2. Document QA + release process (test matrix, signing steps, `npm run test` guidance).
+3. Prepare packaging: promo images, manifest review, store description, and changelog template.

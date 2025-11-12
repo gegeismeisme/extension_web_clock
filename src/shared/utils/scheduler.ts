@@ -1,6 +1,6 @@
 import { addMinutes } from 'date-fns';
 import type { ReminderStoreState } from '../types';
-import { getNextWeekdayOccurrence, nextIntervalTick, parseTimeToDate } from './time';
+import { getNextWeekdayOccurrence, nextIntervalTick } from './time';
 
 export type ReminderEvent = {
   id: string;
@@ -40,7 +40,7 @@ export const calculateUpcomingEvents = (state: ReminderStoreState, limit = 6): R
     if (slot.leadMinutes > 0) {
       events.push({
         id: `${slot.id}-lead`,
-        label: `${slot.label} (−${slot.leadMinutes}m)`,
+        label: `${slot.label} (-${slot.leadMinutes}m)`,
         triggerAt: addMinutes(nextStart, -slot.leadMinutes).getTime(),
         type: 'timetable',
         soundId: slot.soundId,
@@ -70,7 +70,7 @@ export const calculateUpcomingEvents = (state: ReminderStoreState, limit = 6): R
         events.push({
           id: `${plan.id}-${window.id}-break`,
           label: `${plan.label}${windowLabel} break`,
-          triggerAt: addMinutes(parseTimeToDate(window.startTime, nextTick), plan.workMinutes).getTime(),
+          triggerAt: addMinutes(nextTick, plan.workMinutes).getTime(),
           type: 'interval',
           soundId: plan.soundBreakId,
           metadata: { windowId: window.id, windowLabel: window.label },
