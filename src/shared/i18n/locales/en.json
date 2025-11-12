@@ -43,6 +43,8 @@
     "saveCurrentTemplate": "Save current week",
     "applyTemplate": "Apply",
     "rename": "Rename",
+    "focusSummary": "Focus overview",
+    "dailyFocus": "Daily focus minutes",
     "timetable": "Timetable",
     "timetableDesc": "Class schedule bells & reminders",
     "intervals": "Intervals",

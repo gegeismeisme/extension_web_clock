@@ -43,6 +43,8 @@
     "saveCurrentTemplate": "保存当前周",
     "applyTemplate": "应用",
     "rename": "重命名",
+    "focusSummary": "专注统计",
+    "dailyFocus": "日均专注分钟",
     "timetable": "课程表",
     "timetableDesc": "课节铃声与提前提醒",
     "intervals": "间隔提醒",

@@ -53,20 +53,28 @@ export const calculateUpcomingEvents = (state: ReminderStoreState, limit = 6): R
     .filter((plan) => plan.enabled)
     .forEach((plan) => {
       const cycle = plan.workMinutes + plan.breakMinutes;
-      const nextTick = nextIntervalTick(plan.startTime, plan.endTime, cycle, now);
-      events.push({
-        id: `${plan.id}-focus`,
-        label: `${plan.label} focus`,
-        triggerAt: nextTick.getTime(),
-        type: 'interval',
-        soundId: plan.soundFocusId,
-      });
-      events.push({
-        id: `${plan.id}-break`,
-        label: `${plan.label} break`,
-        triggerAt: addMinutes(parseTimeToDate(plan.startTime, nextTick), plan.workMinutes).getTime(),
-        type: 'interval',
-        soundId: plan.soundBreakId,
+      const windows = plan.windows?.length
+        ? plan.windows
+        : [{ id: `${plan.id}-default`, label: 'Default', startTime: plan.startTime, endTime: plan.endTime }];
+      windows.forEach((window) => {
+        const nextTick = nextIntervalTick(window.startTime, window.endTime, cycle, now);
+        const windowLabel = plan.windows?.length ? ` (${window.label})` : '';
+        events.push({
+          id: `${plan.id}-${window.id}-focus`,
+          label: `${plan.label}${windowLabel} focus`,
+          triggerAt: nextTick.getTime(),
+          type: 'interval',
+          soundId: plan.soundFocusId,
+          metadata: { windowId: window.id, windowLabel: window.label },
+        });
+        events.push({
+          id: `${plan.id}-${window.id}-break`,
+          label: `${plan.label}${windowLabel} break`,
+          triggerAt: addMinutes(parseTimeToDate(window.startTime, nextTick), plan.workMinutes).getTime(),
+          type: 'interval',
+          soundId: plan.soundBreakId,
+          metadata: { windowId: window.id, windowLabel: window.label },
+        });
       });
     });
 

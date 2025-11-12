@@ -39,6 +39,13 @@ export interface TimetableTemplate {
   builtIn?: boolean;
 }
 
+export interface IntervalWindow {
+  id: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+}
+
 export interface IntervalPlan {
   id: string;
   label: string;
@@ -50,6 +57,7 @@ export interface IntervalPlan {
   soundFocusId: string;
   soundBreakId: string;
   enabled: boolean;
+  windows?: IntervalWindow[];
 }
 
 export interface QuickTimerTemplate {

@@ -153,6 +153,7 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
             soundFocusId: input.soundFocusId ?? DEFAULT_SOUNDS[1].id,
             soundBreakId: input.soundBreakId ?? DEFAULT_SOUNDS[0].id,
             enabled: input.enabled ?? true,
+            windows: input.windows,
           };
           state.intervals.push(plan);
         });

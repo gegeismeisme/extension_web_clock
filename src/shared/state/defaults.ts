@@ -74,6 +74,20 @@ export const SAMPLE_INTERVALS: IntervalPlan[] = [
     soundFocusId: 'bell',
     soundBreakId: 'chime',
     enabled: true,
+    windows: [
+      {
+        id: 'window-am',
+        label: 'Morning',
+        startTime: '08:00',
+        endTime: '12:00',
+      },
+      {
+        id: 'window-pm',
+        label: 'Afternoon',
+        startTime: '13:00',
+        endTime: '17:00',
+      },
+    ],
   },
 ];
 

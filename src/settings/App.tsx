@@ -10,6 +10,7 @@ import type { TimetableSlot } from '../shared/types';
 import '../styles/global.css';
 import { useTranslation } from '../shared/i18n';
 import { generateId } from '../shared/utils/id';
+import { clampToWindow, minutesBetween } from '../shared/utils/time';
 
 const weekdays = [
   { value: 1, label: 'Mon' },
@@ -84,6 +85,20 @@ const SettingsApp = () => {
     weekdays: [1, 2, 3, 4, 5],
     soundFocusId: sounds[1]?.id ?? sounds[0]?.id ?? 'bell',
     soundBreakId: sounds[0]?.id ?? 'chime',
+    windows: [
+      {
+        id: generateId('win'),
+        label: 'Morning',
+        startTime: '08:00',
+        endTime: '12:00',
+      },
+      {
+        id: generateId('win'),
+        label: 'Afternoon',
+        startTime: '13:00',
+        endTime: '17:00',
+      },
+    ],
   });
 
   useEffect(() => {
@@ -187,7 +202,40 @@ const SettingsApp = () => {
 
   const handleIntervalSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    upsertIntervalPlan({ ...intervalDraft, enabled: true });
+    upsertIntervalPlan({
+      ...intervalDraft,
+      enabled: true,
+      windows: intervalDraft.windows?.map((window) => ({ ...window })),
+    });
+  };
+
+  const addIntervalWindow = () => {
+    setIntervalDraft((prev) => ({
+      ...prev,
+      windows: [
+        ...(prev.windows ?? []),
+        {
+          id: generateId('win'),
+          label: `Window ${prev.windows ? prev.windows.length + 1 : 1}`,
+          startTime: '08:00',
+          endTime: '10:00',
+        },
+      ],
+    }));
+  };
+
+  const updateIntervalWindow = (id: string, patch: Partial<{ label: string; startTime: string; endTime: string }>) => {
+    setIntervalDraft((prev) => ({
+      ...prev,
+      windows: prev.windows?.map((window) => (window.id === id ? { ...window, ...patch } : window)),
+    }));
+  };
+
+  const removeIntervalWindow = (id: string) => {
+    setIntervalDraft((prev) => ({
+      ...prev,
+      windows: prev.windows?.filter((window) => window.id !== id),
+    }));
   };
 
   const handleSoundUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -419,6 +467,44 @@ const SettingsApp = () => {
     alert('Template saved');
   };
 
+  const getPlanWindows = useCallback(
+    (plan: (typeof intervals)[number]) =>
+      plan.windows?.length
+        ? plan.windows
+        : [
+            {
+              id: `${plan.id}-default`,
+              label: 'Default',
+              startTime: plan.startTime,
+              endTime: plan.endTime,
+            },
+          ],
+    [],
+  );
+
+  const calculateFocusMinutes = useCallback(
+    (plan: (typeof intervals)[number]) => {
+      const cycleMinutes = plan.workMinutes + plan.breakMinutes;
+      if (cycleMinutes <= 0) return 0;
+      return getPlanWindows(plan).reduce((total, window) => {
+        const { start, end } = clampToWindow(window.startTime, window.endTime, new Date());
+        const windowMinutes = Math.max(0, minutesBetween(start, end));
+        return total + (windowMinutes / cycleMinutes) * plan.workMinutes;
+      }, 0);
+    },
+    [getPlanWindows],
+  );
+
+  const intervalSummaries = useMemo(
+    () =>
+      intervals.map((plan) => ({
+        id: plan.id,
+        label: plan.label,
+        focusMinutes: Math.round(calculateFocusMinutes(plan)),
+      })),
+    [intervals, calculateFocusMinutes],
+  );
+
   const renderTimetable = () => (
     <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
       <div className="flex items-center justify-between gap-4">
@@ -622,6 +708,19 @@ const SettingsApp = () => {
         </div>
         <span className="text-xs uppercase tracking-widest text-slate-400">Pomodoro / Class</span>
       </div>
+      {intervalSummaries.length > 0 && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {intervalSummaries.map((summary) => (
+            <div key={summary.id} className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm">
+              <p className="font-semibold text-slate-700">{summary.label}</p>
+              <p className="text-xs text-slate-500">
+                {t('settings.dailyFocus')}: <span className="font-semibold text-primary-600">{summary.focusMinutes}</span>{' '}
+                {t('common.minutes')}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
       <form onSubmit={handleIntervalSubmit} className="grid gap-4 md:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm text-slate-500">
           {t('popup.label')}
@@ -696,6 +795,46 @@ const SettingsApp = () => {
             ))}
           </select>
         </label>
+        <div className="col-span-full space-y-2 rounded-2xl border border-dashed border-slate-200 p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-slate-600">Day windows</p>
+            <button
+              type="button"
+              className="text-xs text-primary-600"
+              onClick={addIntervalWindow}
+            >
+              + Window
+            </button>
+          </div>
+          {(intervalDraft.windows ?? []).map((window) => (
+            <div key={window.id} className="grid gap-2 rounded-2xl border border-slate-100 bg-white/80 px-3 py-2 md:grid-cols-4">
+              <input
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm md:col-span-1"
+                value={window.label}
+                onChange={(event) => updateIntervalWindow(window.id, { label: event.target.value })}
+              />
+              <input
+                type="time"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                value={window.startTime}
+                onChange={(event) => updateIntervalWindow(window.id, { startTime: event.target.value })}
+              />
+              <input
+                type="time"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                value={window.endTime}
+                onChange={(event) => updateIntervalWindow(window.id, { endTime: event.target.value })}
+              />
+              <button
+                type="button"
+                className="text-xs text-red-500"
+                onClick={() => removeIntervalWindow(window.id)}
+              >
+                {t('common.delete')}
+              </button>
+            </div>
+          ))}
+        </div>
         <button
           type="submit"
           className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
@@ -716,6 +855,13 @@ const SettingsApp = () => {
               <p className="text-xs text-slate-400">
                 {plan.workMinutes}/{plan.breakMinutes} · {plan.startTime}-{plan.endTime}
               </p>
+              <div className="mt-1 text-xs text-slate-400">
+                {getPlanWindows(plan).map((window) => (
+                  <span key={window.id} className="mr-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5">
+                    {window.label}: {window.startTime}-{window.endTime}
+                  </span>
+                ))}
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <label className="flex items-center gap-1 text-xs text-slate-500">
