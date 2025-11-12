@@ -9,6 +9,7 @@
   "common": {
     "add": "Add",
     "save": "Save",
+    "edit": "Edit",
     "delete": "Delete",
     "cancel": "Cancel",
     "minutes": "minutes",

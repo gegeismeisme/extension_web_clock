@@ -21,12 +21,12 @@ import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
 import ThemeToggle from '../shared/components/ThemeToggle';
 import { useStoreHydration } from '../shared/hooks/useStoreHydration';
-import type { NotificationLogEntry, SoundProfile, TimetableSlot } from '../shared/types';
+import type { IntervalPlan, NotificationLogEntry, SoundProfile, TimetableSlot } from '../shared/types';
 import type { ReminderEvent } from '../shared/utils/scheduler';
 import '../styles/global.css';
 import { useTranslation } from '../shared/i18n';
 import { generateId } from '../shared/utils/id';
-import { clampToWindow, minutesBetween } from '../shared/utils/time';
+import { clampToWindow, minutesBetween, parseTimeToDate } from '../shared/utils/time';
 import { ALARMS_STORAGE_KEY, CURATED_SOUNDS, NOTIFICATION_HISTORY_KEY } from '../shared/state/defaults';
 
 const weekdays = [
@@ -41,6 +41,24 @@ const weekdays = [
 
 type DefaultSoundKey = 'quick' | 'timetable' | 'intervalFocus' | 'intervalBreak';
 const defaultSoundOrder: DefaultSoundKey[] = ['quick', 'timetable', 'intervalFocus', 'intervalBreak'];
+const DEFAULT_SLOT_DURATION = 45;
+const DEFAULT_INTERVAL_LABEL = '40 / 10';
+
+type IntervalDraft = Omit<IntervalPlan, 'id'> & { id?: string };
+
+const addMinutesToTime = (time: string, minutes: number) => {
+  const base = parseTimeToDate(time, new Date());
+  base.setMinutes(base.getMinutes() + minutes);
+  return base.toTimeString().slice(0, 5);
+};
+
+const minutesDiff = (start: string, end: string) => {
+  const startDate = parseTimeToDate(start, new Date());
+  const endDate = parseTimeToDate(end, new Date());
+  let diff = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
+  if (diff <= 0) diff += 24 * 60;
+  return diff;
+};
 
 const SettingsApp = () => {
   const { t } = useTranslation();
@@ -97,8 +115,8 @@ const SettingsApp = () => {
     category: 'class',
   });
 
-  const [intervalDraft, setIntervalDraft] = useState({
-    label: '40 / 10',
+  const createDefaultIntervalDraft = (): IntervalDraft => ({
+    label: DEFAULT_INTERVAL_LABEL,
     workMinutes: 40,
     breakMinutes: 10,
     startTime: '08:00',
@@ -106,6 +124,7 @@ const SettingsApp = () => {
     weekdays: [1, 2, 3, 4, 5],
     soundFocusId: preferences.defaultSounds?.intervalFocus ?? sounds[1]?.id ?? sounds[0]?.id ?? 'bell',
     soundBreakId: preferences.defaultSounds?.intervalBreak ?? sounds[0]?.id ?? 'chime',
+    enabled: true,
     windows: [
       {
         id: generateId('win'),
@@ -121,6 +140,8 @@ const SettingsApp = () => {
       },
     ],
   });
+  const [intervalDraft, setIntervalDraft] = useState<IntervalDraft>(createDefaultIntervalDraft);
+  const [editingIntervalId, setEditingIntervalId] = useState<string | null>(null);
   const [previewingSoundId, setPreviewingSoundId] = useState<string | null>(null);
   const [notificationHistory, setNotificationHistory] = useState<NotificationLogEntry[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<ReminderEvent[]>([]);
@@ -346,6 +367,28 @@ const SettingsApp = () => {
     setSlotDraft((prev) => ({ ...prev, label: '' }));
   };
 
+  const handleStartTimeChange = (value: string) => {
+    setSlotDraft((prev) => {
+      const duration =
+        prev.startTime && prev.endTime ? minutesDiff(prev.startTime, prev.endTime) : DEFAULT_SLOT_DURATION;
+      return {
+        ...prev,
+        startTime: value,
+        endTime: addMinutesToTime(value, duration),
+      };
+    });
+  };
+
+  const handleQuickDuration = (minutesToAdd: number) => {
+    setSlotDraft((prev) => {
+      const baseStart = prev.startTime ?? '08:00';
+      return {
+        ...prev,
+        endTime: addMinutesToTime(baseStart, minutesToAdd),
+      };
+    });
+  };
+
   const toggleWeekday = (value: number) => {
     setSlotDraft((prev) => {
       const current = new Set(prev.weekdays ?? []);
@@ -362,9 +405,12 @@ const SettingsApp = () => {
     event.preventDefault();
     upsertIntervalPlan({
       ...intervalDraft,
-      enabled: true,
+      id: editingIntervalId ?? intervalDraft.id,
+      enabled: intervalDraft.enabled ?? true,
       windows: intervalDraft.windows?.map((window) => ({ ...window })),
     });
+    setIntervalDraft(createDefaultIntervalDraft());
+    setEditingIntervalId(null);
   };
 
   const addIntervalWindow = () => {
@@ -387,6 +433,20 @@ const SettingsApp = () => {
       ...prev,
       windows: prev.windows?.map((window) => (window.id === id ? { ...window, ...patch } : window)),
     }));
+  };
+
+  const handleEditInterval = (plan: (typeof intervals)[number]) => {
+    setEditingIntervalId(plan.id);
+    setIntervalDraft({
+      ...plan,
+      windows: plan.windows?.map((window) => ({ ...window })) ?? [],
+    });
+    setActiveNav('intervals');
+  };
+
+  const handleCancelIntervalEdit = () => {
+    setEditingIntervalId(null);
+    setIntervalDraft(createDefaultIntervalDraft());
   };
 
   const removeIntervalWindow = (id: string) => {
@@ -876,7 +936,7 @@ const SettingsApp = () => {
             type="time"
             className="rounded-2xl border border-slate-200 px-3 py-2"
             value={slotDraft.startTime}
-            onChange={(event) => setSlotDraft((prev) => ({ ...prev, startTime: event.target.value }))}
+            onChange={(event) => handleStartTimeChange(event.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm text-slate-500">
@@ -887,6 +947,18 @@ const SettingsApp = () => {
             value={slotDraft.endTime}
             onChange={(event) => setSlotDraft((prev) => ({ ...prev, endTime: event.target.value }))}
           />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {[15, 30, 45, 60].map((minutesOption) => (
+              <button
+                key={minutesOption}
+                type="button"
+                className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-500 hover:border-primary-200 hover:text-primary-600"
+                onClick={() => handleQuickDuration(minutesOption)}
+              >
+                +{minutesOption}m
+              </button>
+            ))}
+          </div>
         </label>
         <label className="flex flex-col gap-1 text-sm text-slate-500">
           {t('common.sound')}
@@ -918,13 +990,24 @@ const SettingsApp = () => {
             </button>
           ))}
         </div>
-        <button
-          type="submit"
-          className="col-span-full flex items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft"
-        >
-          <PlusCircle size={16} />
-          {t('common.add')}
-        </button>
+        <div className="col-span-full flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-2xl bg-primary-500 py-3 font-medium text-white shadow-soft min-w-[140px]"
+          >
+            <PlusCircle size={16} />
+            {editingIntervalId ? t('common.save') : t('common.add')}
+          </button>
+          {editingIntervalId && (
+            <button
+              type="button"
+              className="inline-flex flex-1 items-center justify-center rounded-2xl border border-slate-200 py-3 text-sm font-medium text-slate-600 min-w-[140px]"
+              onClick={handleCancelIntervalEdit}
+            >
+              {t('common.cancel')}
+            </button>
+          )}
+        </div>
       </form>
 
       <div className="space-y-3">
@@ -1123,6 +1206,13 @@ const SettingsApp = () => {
                 />
                 Active
               </label>
+              <button
+                type="button"
+                className="text-xs text-slate-500"
+                onClick={() => handleEditInterval(plan)}
+              >
+                {t('common.edit')}
+              </button>
               <button type="button" className="text-xs text-red-500" onClick={() => removeInterval(plan.id)}>
                 {t('common.delete')}
               </button>

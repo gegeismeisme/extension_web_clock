@@ -9,6 +9,7 @@
   "common": {
     "add": "新增",
     "save": "保存",
+    "edit": "编辑",
     "delete": "删除",
     "cancel": "取消",
     "minutes": "分钟",
