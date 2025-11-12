@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { AlarmClock, CalendarRange, Music2, PlusCircle, Repeat2, SlidersHorizontal, Upload } from 'lucide-react';
 import { useReminderStore } from '../shared/state/reminderStore';
@@ -9,6 +9,7 @@ import { useStoreHydration } from '../shared/hooks/useStoreHydration';
 import type { TimetableSlot } from '../shared/types';
 import '../styles/global.css';
 import { useTranslation } from '../shared/i18n';
+import { generateId } from '../shared/utils/id';
 
 const weekdays = [
   { value: 1, label: 'Mon' },
@@ -25,6 +26,7 @@ const SettingsApp = () => {
   usePreferences();
   const hydrated = useStoreHydration();
   const uploaderRef = useRef<HTMLInputElement | null>(null);
+  const timetableImportRef = useRef<HTMLInputElement | null>(null);
   const [activeNav, setActiveNav] = useState<'quick' | 'timetable' | 'intervals' | 'sounds' | 'preferences'>('quick');
 
   const countdowns = useReminderStore((state) => state.countdowns);
@@ -40,6 +42,8 @@ const SettingsApp = () => {
   const removeCountdown = useReminderStore((state) => state.removeCountdown);
   const upsertTimetableSlot = useReminderStore((state) => state.upsertTimetableSlot);
   const removeTimetableSlot = useReminderStore((state) => state.removeTimetableSlot);
+  const replaceTimetable = useReminderStore((state) => state.replaceTimetable);
+  const clearTimetable = useReminderStore((state) => state.clearTimetable);
   const upsertIntervalPlan = useReminderStore((state) => state.upsertIntervalPlan);
   const toggleInterval = useReminderStore((state) => state.toggleInterval);
   const removeInterval = useReminderStore((state) => state.removeInterval);
@@ -90,6 +94,25 @@ const SettingsApp = () => {
       { id: 'sounds', icon: Music2, label: t('settings.sounds'), description: t('settings.soundsDesc') },
       { id: 'preferences', icon: SlidersHorizontal, label: t('settings.preferences'), description: t('settings.preferencesDesc') },
     ],
+    [t],
+  );
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const formatRemaining = useCallback(
+    (ms: number) => {
+      if (ms <= 0) return t('settings.done');
+      const totalSeconds = Math.floor(ms / 1_000);
+      const hours = Math.floor(totalSeconds / 3_600);
+      const minutes = Math.floor((totalSeconds % 3_600) / 60);
+      const seconds = totalSeconds % 60;
+      if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
+      if (minutes > 0) return `${minutes}m ${seconds}s`;
+      return `${seconds}s`;
+    },
     [t],
   );
 
@@ -182,6 +205,51 @@ const SettingsApp = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleExportTimetable = () => {
+    const blob = new Blob([JSON.stringify(timetable, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'webclock-timetable.json';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportTimetable = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data)) throw new Error('Invalid timetable file');
+      const normalized = data.map((slot) => ({
+        id: slot.id ?? generateId('slot'),
+        label: String(slot.label ?? 'Lesson'),
+        startTime: slot.startTime ?? '08:00',
+        endTime: slot.endTime ?? '08:45',
+        weekdays: Array.isArray(slot.weekdays) ? slot.weekdays.map(Number) : [1, 2, 3, 4, 5],
+        leadMinutes: Number.isFinite(slot.leadMinutes) ? Number(slot.leadMinutes) : preferences.defaultLeadMinutes,
+        soundId: slot.soundId ?? sounds[0]?.id ?? 'chime',
+        category: slot.category ?? 'class',
+      }));
+      replaceTimetable(normalized);
+      alert('Timetable imported successfully');
+    } catch (error) {
+      console.error('Failed to import timetable', error);
+      alert('Import failed: invalid file');
+    } finally {
+      if (event.target) event.target.value = '';
+    }
+  };
+
+  const handleClearTimetable = () => {
+    if (window.confirm(t('settings.confirmClear'))) {
+      clearTimetable();
+    }
+  };
+
   const renderQuickTimers = () => (
     <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
       <div>
@@ -245,30 +313,52 @@ const SettingsApp = () => {
 
       <div className="space-y-3">
         {hydrated && countdowns.length === 0 && <p className="text-sm text-slate-400">{t('settings.quickEmpty')}</p>}
-        {countdowns.map((timer) => (
-          <div key={timer.id} className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/80 px-4 py-3 text-sm text-slate-700">
-            <div>
-              <p className="font-semibold">{timer.label}</p>
-              <p className="text-xs text-slate-400">
-                {timer.durationMinutes} {t('common.minutes')} · {timer.repeat ? t('popup.repeat') : 'One-off'}
-              </p>
-            </div>
-            <div className="flex items-center gap-3 text-xs">
-              {timer.running ? (
-                <button className="text-red-500" type="button" onClick={() => stopCountdown(timer.id)}>
-                  {t('popup.stop')}
+        {countdowns.map((timer) => {
+          const remainingMs =
+            timer.running && timer.nextTrigger ? Math.max(0, timer.nextTrigger - now) : null;
+          const remainingLabel =
+            remainingMs !== null ? `${t('settings.remaining')}: ${formatRemaining(remainingMs)}` : null;
+          return (
+            <div
+              key={timer.id}
+              className="flex flex-wrap items-center justify-between rounded-2xl border border-slate-100 bg-white/80 px-4 py-3 text-sm text-slate-700"
+            >
+              <div>
+                <p className="font-semibold">{timer.label}</p>
+                <p className="text-xs text-slate-400">
+                  {timer.durationMinutes} {t('common.minutes')} · {timer.repeat ? t('popup.repeat') : 'One-off'}
+                </p>
+                {remainingLabel && <p className="text-xs text-primary-600">{remainingLabel}</p>}
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                {timer.running ? (
+                  <>
+                    <button className="text-red-500" type="button" onClick={() => stopCountdown(timer.id)}>
+                      {t('popup.stop')}
+                    </button>
+                    <button
+                      className="text-primary-600"
+                      type="button"
+                      onClick={() => {
+                        stopCountdown(timer.id);
+                        setTimeout(() => startCountdown(timer.id), 50);
+                      }}
+                    >
+                      {t('settings.restart')}
+                    </button>
+                  </>
+                ) : (
+                  <button className="text-primary-600" type="button" onClick={() => startCountdown(timer.id)}>
+                    {t('popup.start')}
+                  </button>
+                )}
+                <button className="text-slate-400" type="button" onClick={() => removeCountdown(timer.id)}>
+                  {t('common.delete')}
                 </button>
-              ) : (
-                <button className="text-primary-600" type="button" onClick={() => startCountdown(timer.id)}>
-                  {t('popup.start')}
-                </button>
-              )}
-              <button className="text-slate-400" type="button" onClick={() => removeCountdown(timer.id)}>
-                {t('common.delete')}
-              </button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="rounded-2xl border border-dashed border-slate-200 p-4">
@@ -313,12 +403,42 @@ const SettingsApp = () => {
 
   const renderTimetable = () => (
     <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-800">{t('settings.timetable')}</h2>
           <p className="text-sm text-slate-500">{t('settings.timetableDesc')}</p>
         </div>
-        <span className="text-xs uppercase tracking-widest text-slate-400">{t('settings.newSlot')}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs uppercase tracking-widest text-slate-400">{t('settings.newSlot')}</span>
+          <button
+            type="button"
+            onClick={handleExportTimetable}
+            className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600 hover:bg-slate-100"
+          >
+            {t('settings.exportTimetable')}
+          </button>
+          <button
+            type="button"
+            onClick={() => timetableImportRef.current?.click()}
+            className="rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-600 hover:bg-slate-100"
+          >
+            {t('settings.importTimetable')}
+          </button>
+          <button
+            type="button"
+            onClick={handleClearTimetable}
+            className="rounded-full border border-red-200 px-3 py-1 text-xs text-red-500 hover:bg-red-50"
+          >
+            {t('settings.clearTimetable')}
+          </button>
+          <input
+            ref={timetableImportRef}
+            type="file"
+            accept="application/json"
+            className="hidden"
+            onChange={handleImportTimetable}
+          />
+        </div>
       </div>
       <form onSubmit={handleSlotSubmit} className="grid gap-4 md:grid-cols-4">
         <label className="flex flex-col gap-1 text-sm text-slate-500">
@@ -694,3 +814,5 @@ const SettingsApp = () => {
 };
 
 export default SettingsApp;
+
+

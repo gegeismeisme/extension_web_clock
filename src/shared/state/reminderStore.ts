@@ -22,6 +22,8 @@ type ReminderStoreActions = {
   removeCountdown: (id: string) => void;
   upsertTimetableSlot: (slot: Partial<TimetableSlot> & { id?: string }) => void;
   removeTimetableSlot: (id: string) => void;
+  replaceTimetable: (slots: TimetableSlot[]) => void;
+  clearTimetable: () => void;
   upsertIntervalPlan: (plan: Partial<IntervalPlan> & { id?: string }) => void;
   toggleInterval: (id: string, enabled: boolean) => void;
   removeInterval: (id: string) => void;
@@ -112,6 +114,18 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
       removeTimetableSlot: (id) => {
         set((state) => {
           state.timetable = state.timetable.filter((slot) => slot.id !== id);
+        });
+        notifyBackground();
+      },
+      replaceTimetable: (slots) => {
+        set((state) => {
+          state.timetable = slots;
+        });
+        notifyBackground();
+      },
+      clearTimetable: () => {
+        set((state) => {
+          state.timetable = [];
         });
         notifyBackground();
       },
