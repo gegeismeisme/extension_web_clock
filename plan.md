@@ -20,7 +20,7 @@
 | Timetable builder, JSON import/export, week templates | Done |
 | Interval plans with multiple daily windows and stats | Done |
 | Sound library with uploads, curated presets, defaults | Done |
-| Notifications UX (badge, vibration, history) | In progress |
+| Notification center UX (badge, upcoming view, history, snooze) | Done |
 | QA automation, accessibility, Lighthouse, packaging assets | Planned |
 
 ## 4. Backlog
@@ -32,7 +32,7 @@
 - [x] Timetable editor and template manager
 - [x] Interval planner and focus stats
 - [x] Sound library upgrade (preview, curated tones, defaults)
-- [x] Notification center foundations (badge, vibration, history log)
+- [x] Notification center UX (badge, vibration, upcoming list, history, snooze)
 - [ ] QA suites (unit, smoke E2E) plus Lighthouse and ARIA pass
 - [ ] Packaging (promo assets, manifest polish, store copy)
 
@@ -56,6 +56,6 @@
 - **Sync quota** - user audio lives in sync storage, so expose sizes and pruning hints in the sounds UI.
 
 ## 8. Next Steps
-1. Finish the notification center UI (history view polish, snooze affordances, vibration patterns).
-2. Stand up targeted unit/E2E coverage plus Lighthouse and ARIA checks.
-3. Prepare packaging: promo images, manifest review, store description, and changelog template.
+1. Stand up targeted unit/E2E coverage plus Lighthouse and ARIA checks.
+2. Prepare packaging: promo images, manifest review, store description, and changelog template.
+3. Document QA + release process (test matrix, signing steps).

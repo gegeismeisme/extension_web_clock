@@ -20,6 +20,7 @@ type ReminderStoreActions = {
   addCountdown: (payload: { label: string; durationMinutes: number; soundId: string; repeat: boolean }) => string;
   startCountdown: (id: string) => void;
   stopCountdown: (id: string) => void;
+  snoozeCountdown: (id: string, minutes: number) => void;
   removeCountdown: (id: string) => void;
   upsertTimetableSlot: (slot: Partial<TimetableSlot> & { id?: string }) => void;
   removeTimetableSlot: (id: string) => void;
@@ -82,6 +83,16 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
           if (timer) {
             timer.running = false;
             timer.nextTrigger = undefined;
+          }
+        });
+        notifyBackground();
+      },
+      snoozeCountdown: (id, minutes) => {
+        set((state) => {
+          const timer = state.countdowns.find((c) => c.id === id);
+          if (timer) {
+            timer.running = true;
+            timer.nextTrigger = Date.now() + minutes * 60_000;
           }
         });
         notifyBackground();

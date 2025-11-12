@@ -1,4 +1,4 @@
-import { NOTIFICATION_HISTORY_KEY, STORAGE_KEY } from '../shared/state/defaults';
+import { ALARMS_STORAGE_KEY, NOTIFICATION_HISTORY_KEY, STORAGE_KEY } from '../shared/state/defaults';
 import { createInitialState } from '../shared/state/initialState';
 import type { NotificationLogEntry, ReminderStoreState, SoundProfile } from '../shared/types';
 import { calculateUpcomingEvents } from '../shared/utils/scheduler';
@@ -143,7 +143,7 @@ const scheduleAlarms = async () => {
     chrome.alarms.create(event.id, { when: event.triggerAt });
     alarmCache.set(event.id, event);
   });
-  await chrome.storage.local.set({ 'webclock:alarms': events });
+  await chrome.storage.local.set({ [ALARMS_STORAGE_KEY]: events });
   await updateBadge(state, events);
 };
 

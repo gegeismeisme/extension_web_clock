@@ -51,6 +51,8 @@
     "intervalsDesc": "Looping focus/break plans",
     "sounds": "Sound library",
     "soundsDesc": "Default audio & custom uploads",
+    "notifications": "Notifications",
+    "notificationsDesc": "Badge, vibration, upcoming reminders",
     "preferences": "Preferences",
     "preferencesDesc": "Notifications, language, behavior",
     "quickCreate": "Start a timer",
@@ -104,5 +106,15 @@
     "defaultTimetable": "Timetable bells",
     "defaultFocus": "Interval focus",
     "defaultBreak": "Interval break"
+  },
+  "notifications": {
+    "upcomingTitle": "Upcoming reminders",
+    "upcomingEmpty": "Nothing scheduled yet.",
+    "snooze": "Snooze 5m",
+    "stop": "Stop",
+    "readonly": "Auto schedule",
+    "now": "Now",
+    "inMinutes": "In {{count}}m",
+    "inHours": "In {{count}}h"
   }
 }

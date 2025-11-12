@@ -2,8 +2,11 @@
 import type { ChangeEvent, FormEvent } from 'react';
 import {
   AlarmClock,
+  Bell,
   CalendarRange,
   CheckCircle2,
+  Clock3,
+  History,
   Music2,
   Pencil,
   Play,
@@ -19,11 +22,12 @@ import LanguageSwitcher from '../shared/components/LanguageSwitcher';
 import ThemeToggle from '../shared/components/ThemeToggle';
 import { useStoreHydration } from '../shared/hooks/useStoreHydration';
 import type { NotificationLogEntry, SoundProfile, TimetableSlot } from '../shared/types';
+import type { ReminderEvent } from '../shared/utils/scheduler';
 import '../styles/global.css';
 import { useTranslation } from '../shared/i18n';
 import { generateId } from '../shared/utils/id';
 import { clampToWindow, minutesBetween } from '../shared/utils/time';
-import { CURATED_SOUNDS, NOTIFICATION_HISTORY_KEY } from '../shared/state/defaults';
+import { ALARMS_STORAGE_KEY, CURATED_SOUNDS, NOTIFICATION_HISTORY_KEY } from '../shared/state/defaults';
 
 const weekdays = [
   { value: 1, label: 'Mon' },
@@ -44,7 +48,7 @@ const SettingsApp = () => {
   const hydrated = useStoreHydration();
   const uploaderRef = useRef<HTMLInputElement | null>(null);
   const timetableImportRef = useRef<HTMLInputElement | null>(null);
-  const [activeNav, setActiveNav] = useState<'quick' | 'timetable' | 'intervals' | 'sounds' | 'preferences'>('quick');
+  const [activeNav, setActiveNav] = useState<'quick' | 'timetable' | 'intervals' | 'sounds' | 'notifications' | 'preferences'>('quick');
 
   const countdowns = useReminderStore((state) => state.countdowns);
   const timetable = useReminderStore((state) => state.timetable);
@@ -57,6 +61,7 @@ const SettingsApp = () => {
   const addCountdown = useReminderStore((state) => state.addCountdown);
   const startCountdown = useReminderStore((state) => state.startCountdown);
   const stopCountdown = useReminderStore((state) => state.stopCountdown);
+  const snoozeCountdown = useReminderStore((state) => state.snoozeCountdown);
   const removeCountdown = useReminderStore((state) => state.removeCountdown);
   const upsertTimetableSlot = useReminderStore((state) => state.upsertTimetableSlot);
   const removeTimetableSlot = useReminderStore((state) => state.removeTimetableSlot);
@@ -118,6 +123,11 @@ const SettingsApp = () => {
   });
   const [previewingSoundId, setPreviewingSoundId] = useState<string | null>(null);
   const [notificationHistory, setNotificationHistory] = useState<NotificationLogEntry[]>([]);
+  const [upcomingEvents, setUpcomingEvents] = useState<ReminderEvent[]>([]);
+  const sortedUpcomingEvents = useMemo(
+    () => [...upcomingEvents].sort((a, b) => a.triggerAt - b.triggerAt),
+    [upcomingEvents],
+  );
 
   useEffect(() => {
     setTimerDraft((prev) => {
@@ -195,12 +205,46 @@ const SettingsApp = () => {
     };
   }, []);
 
+  useEffect(() => {
+    const runtimeChrome = globalThis.chrome;
+    if (!runtimeChrome?.storage?.local) return;
+    const key = ALARMS_STORAGE_KEY;
+    let mounted = true;
+
+    const loadUpcoming = async () => {
+      try {
+        const result = await runtimeChrome.storage.local.get([key]);
+        if (mounted) {
+          setUpcomingEvents((result?.[key] as ReminderEvent[]) ?? []);
+        }
+      } catch (error) {
+        console.error('Failed to load upcoming events', error);
+      }
+    };
+
+    loadUpcoming();
+
+    const handleStorageChange = (changes: Record<string, chrome.storage.StorageChange>, areaName: chrome.storage.AreaName) => {
+      if (areaName === 'local' && Object.prototype.hasOwnProperty.call(changes, key)) {
+        setUpcomingEvents((changes[key].newValue as ReminderEvent[]) ?? []);
+      }
+    };
+
+    runtimeChrome.storage.onChanged.addListener(handleStorageChange);
+
+    return () => {
+      mounted = false;
+      runtimeChrome.storage.onChanged.removeListener(handleStorageChange);
+    };
+  }, []);
+
   const navItems = useMemo(
     () => [
       { id: 'quick', icon: AlarmClock, label: t('settings.quickTimers'), description: t('settings.quickTimersDesc') },
       { id: 'timetable', icon: CalendarRange, label: t('settings.timetable'), description: t('settings.timetableDesc') },
       { id: 'intervals', icon: Repeat2, label: t('settings.intervals'), description: t('settings.intervalsDesc') },
       { id: 'sounds', icon: Music2, label: t('settings.sounds'), description: t('settings.soundsDesc') },
+      { id: 'notifications', icon: Bell, label: t('settings.notifications'), description: t('settings.notificationsDesc') },
       { id: 'preferences', icon: SlidersHorizontal, label: t('settings.preferences'), description: t('settings.preferencesDesc') },
     ],
     [t],
@@ -406,6 +450,24 @@ const SettingsApp = () => {
         minute: '2-digit',
       }),
     [],
+  );
+
+  const formatEventCountdown = useCallback((timestamp: number) => {
+    const diff = timestamp - Date.now();
+    if (diff <= 0) return t('notifications.now');
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 60) {
+      return t('notifications.inMinutes', { count: minutes });
+    }
+    const hours = Math.floor(minutes / 60);
+    return t('notifications.inHours', { count: hours });
+  }, [t]);
+
+  const handleSnoozeCountdown = useCallback(
+    (id: string, minutes = 5) => {
+      snoozeCountdown(id, minutes);
+    },
+    [snoozeCountdown],
   );
 
   const handleSoundUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1206,11 +1268,11 @@ const SettingsApp = () => {
     );
   };
 
-  const renderPreferences = () => (
+  const renderNotifications = () => (
     <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
       <div>
-        <h2 className="text-lg font-semibold text-slate-800">{t('settings.preferences')}</h2>
-        <p className="text-sm text-slate-500">{t('settings.preferencesDesc')}</p>
+        <h2 className="text-lg font-semibold text-slate-800">{t('settings.notifications')}</h2>
+        <p className="text-sm text-slate-500">{t('settings.notificationsDesc')}</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <label className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
@@ -1245,33 +1307,71 @@ const SettingsApp = () => {
           </select>
           <p className="text-xs text-slate-400">{t('preferences.badgeHint')}</p>
         </label>
-        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
-          {t('preferences.volume')}
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={preferences.volume}
-            onChange={(event) => updatePreferences({ volume: Number(event.target.value) })}
-          />
-        </label>
-        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 md:col-span-2">
-          {t('preferences.defaultLead')}
-          <input
-            type="number"
-            min={0}
-            className="rounded-2xl border border-slate-200 px-3 py-2"
-            value={preferences.defaultLeadMinutes}
-            onChange={(event) => updatePreferences({ defaultLeadMinutes: Number(event.target.value) })}
-          />
-        </label>
+      </div>
+      <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+          <Clock3 size={16} />
+          {t('notifications.upcomingTitle')}
+        </div>
+        {sortedUpcomingEvents.length === 0 ? (
+          <p className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
+            {t('notifications.upcomingEmpty')}
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {sortedUpcomingEvents.map((event) => {
+              const isCountdown = event.type === 'countdown';
+              const typeLabel = t(`preferences.historyType.${event.type}`);
+              return (
+                <li key={event.id} className="space-y-2 rounded-2xl border border-white bg-white/90 px-4 py-3 shadow-soft">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="font-semibold text-slate-700">{event.label}</p>
+                      <p className="text-xs text-slate-400">
+                        {new Date(event.triggerAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ·{' '}
+                        {formatEventCountdown(event.triggerAt)}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5">{typeLabel}</span>
+                      {event.lead ? (
+                        <span className="rounded-full bg-primary-50 px-2 py-0.5 text-primary-600">{t('preferences.historyLead')}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    {isCountdown ? (
+                      <>
+                        <button
+                          type="button"
+                          className="rounded-full border border-primary-200 bg-primary-50 px-3 py-1 font-semibold text-primary-700 hover:border-primary-300"
+                          onClick={() => handleSnoozeCountdown(event.id, 5)}
+                        >
+                          {t('notifications.snooze')}
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-full border border-slate-200 px-3 py-1 font-semibold text-slate-500 hover:border-primary-200 hover:text-primary-600"
+                          onClick={() => stopCountdown(event.id)}
+                        >
+                          {t('notifications.stop')}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="rounded-full border border-slate-200 px-3 py-1 text-slate-400">{t('notifications.readonly')}</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
       <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-700">{t('preferences.historyTitle')}</h3>
-            <p className="text-xs text-slate-500">{t('preferences.historySubtitle')}</p>
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+            <History size={16} />
+            {t('preferences.historyTitle')}
           </div>
           <button
             type="button"
@@ -1310,6 +1410,37 @@ const SettingsApp = () => {
       </div>
     </section>
   );
+  const renderPreferences = () => (
+    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+      <div>
+        <h2 className="text-lg font-semibold text-slate-800">{t('settings.preferences')}</h2>
+        <p className="text-sm text-slate-500">{t('settings.preferencesDesc')}</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          {t('preferences.volume')}
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={preferences.volume}
+            onChange={(event) => updatePreferences({ volume: Number(event.target.value) })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          {t('preferences.defaultLead')}
+          <input
+            type="number"
+            min={0}
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={preferences.defaultLeadMinutes}
+            onChange={(event) => updatePreferences({ defaultLeadMinutes: Number(event.target.value) })}
+          />
+        </label>
+      </div>
+    </section>
+  );
 
   const renderActiveSection = () => {
     switch (activeNav) {
@@ -1321,6 +1452,8 @@ const SettingsApp = () => {
         return renderIntervals();
       case 'sounds':
         return renderSounds();
+      case 'notifications':
+        return renderNotifications();
       case 'preferences':
         return renderPreferences();
       default:

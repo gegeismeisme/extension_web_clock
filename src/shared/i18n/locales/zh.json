@@ -51,6 +51,8 @@
     "intervalsDesc": "循环的专注/休息方案",
     "sounds": "声音库",
     "soundsDesc": "默认提示音与本机上传",
+    "notifications": "通知中心",
+    "notificationsDesc": "角标、震动与即将到来的提醒",
     "preferences": "偏好设置",
     "preferencesDesc": "通知、语言与行为",
     "quickCreate": "启动定时",
@@ -104,5 +106,15 @@
     "defaultTimetable": "课程铃声",
     "defaultFocus": "间隔-专注",
     "defaultBreak": "间隔-休息"
+  },
+  "notifications": {
+    "upcomingTitle": "即将触发",
+    "upcomingEmpty": "当前没有计划中的提醒。",
+    "snooze": "延后 5 分钟",
+    "stop": "停止",
+    "readonly": "自动计划",
+    "now": "现在",
+    "inMinutes": "{{count}} 分钟后",
+    "inHours": "{{count}} 小时后"
   }
 }

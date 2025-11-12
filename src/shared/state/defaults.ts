@@ -9,6 +9,7 @@ import type {
 
 export const STORAGE_KEY = 'webclock-state';
 export const NOTIFICATION_HISTORY_KEY = 'webclock:notification-history';
+export const ALARMS_STORAGE_KEY = 'webclock:alarms';
 
 export const DEFAULT_SOUNDS: SoundProfile[] = [
   {
