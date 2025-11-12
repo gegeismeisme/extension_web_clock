@@ -1,3 +1,6 @@
+declare const process: {
+  env: Record<string, string | undefined>;
+};
 process.env.TZ = 'UTC';
 
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
