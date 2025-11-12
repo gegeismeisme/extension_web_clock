@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
-import { DEFAULT_SOUNDS, STORAGE_KEY } from './defaults';
+import { DEFAULT_PREFERENCES, DEFAULT_SOUNDS, STORAGE_KEY } from './defaults';
 import type {
   CountdownTimer,
   IntervalPlan,
@@ -187,6 +187,7 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
             type: sound.type,
             description: sound.description,
             dataUrl: sound.dataUrl,
+            tags: sound.tags,
           };
           state.sounds.push(profile);
         });
@@ -271,7 +272,7 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
     })),
     {
       name: STORAGE_KEY,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => chromeStateStorage),
       partialize: (state) => ({
         countdowns: state.countdowns,
@@ -282,6 +283,21 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
         timetableTemplates: state.timetableTemplates,
         preferences: state.preferences,
       }),
+      migrate: (persistedState: unknown, version) => {
+        if (!persistedState) return persistedState;
+        const state = persistedState as Partial<ReminderStoreState>;
+        if (version < 2) {
+          return {
+            ...state,
+            preferences: {
+              ...DEFAULT_PREFERENCES,
+              ...state.preferences,
+              defaultSounds: state.preferences?.defaultSounds ?? DEFAULT_PREFERENCES.defaultSounds,
+            },
+          };
+        }
+        return persistedState;
+      },
       onRehydrateStorage: () => (state, error) => {
         if (error) {
           console.error('Failed to hydrate WebClock store', error);

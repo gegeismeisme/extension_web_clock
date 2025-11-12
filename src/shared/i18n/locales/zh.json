@@ -71,5 +71,22 @@
     "notifications": "桌面通知",
     "volume": "全局音量",
     "defaultLead": "默认提前分钟"
+  },
+  "sounds": {
+    "upload": "上传提示音",
+    "currentDefaults": "当前默认",
+    "unassigned": "未设置",
+    "empty": "暂无声音，可上传或从下方精选添加。",
+    "preview": "试听",
+    "previewing": "播放中…",
+    "setFor": "设为{{target}}",
+    "currentFor": "{{target}}默认",
+    "curatedTitle": "精选声音",
+    "curatedDesc": "为校园、训练与专注场景准备的提示音预设。",
+    "addToLibrary": "添加到声音库",
+    "defaultQuick": "快速定时",
+    "defaultTimetable": "课程铃声",
+    "defaultFocus": "间隔-专注",
+    "defaultBreak": "间隔-休息"
   }
 }

@@ -1,16 +1,29 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { AlarmClock, CalendarRange, Music2, Pencil, PlusCircle, Repeat2, SlidersHorizontal, Upload } from 'lucide-react';
+import {
+  AlarmClock,
+  CalendarRange,
+  CheckCircle2,
+  Music2,
+  Pencil,
+  Play,
+  PlusCircle,
+  Repeat2,
+  SlidersHorizontal,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
 import { useReminderStore } from '../shared/state/reminderStore';
 import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
 import ThemeToggle from '../shared/components/ThemeToggle';
 import { useStoreHydration } from '../shared/hooks/useStoreHydration';
-import type { TimetableSlot } from '../shared/types';
+import type { SoundProfile, TimetableSlot } from '../shared/types';
 import '../styles/global.css';
 import { useTranslation } from '../shared/i18n';
 import { generateId } from '../shared/utils/id';
 import { clampToWindow, minutesBetween } from '../shared/utils/time';
+import { CURATED_SOUNDS } from '../shared/state/defaults';
 
 const weekdays = [
   { value: 1, label: 'Mon' },
@@ -21,6 +34,9 @@ const weekdays = [
   { value: 6, label: 'Sat' },
   { value: 0, label: 'Sun' },
 ];
+
+type DefaultSoundKey = 'quick' | 'timetable' | 'intervalFocus' | 'intervalBreak';
+const defaultSoundOrder: DefaultSoundKey[] = ['quick', 'timetable', 'intervalFocus', 'intervalBreak'];
 
 const SettingsApp = () => {
   const { t } = useTranslation();
@@ -62,7 +78,7 @@ const SettingsApp = () => {
     label: '',
     durationMinutes: 30,
     repeat: false,
-    soundId: sounds[0]?.id ?? 'chime',
+    soundId: preferences.defaultSounds?.quick ?? sounds[0]?.id ?? 'chime',
   });
   const [saveTemplate, setSaveTemplate] = useState(false);
 
@@ -71,7 +87,7 @@ const SettingsApp = () => {
     startTime: '08:00',
     endTime: '08:45',
     weekdays: [1, 2, 3, 4, 5],
-    soundId: sounds[0]?.id ?? 'chime',
+    soundId: preferences.defaultSounds?.timetable ?? sounds[0]?.id ?? 'chime',
     leadMinutes: preferences.defaultLeadMinutes,
     category: 'class',
   });
@@ -83,8 +99,8 @@ const SettingsApp = () => {
     startTime: '08:00',
     endTime: '20:00',
     weekdays: [1, 2, 3, 4, 5],
-    soundFocusId: sounds[1]?.id ?? sounds[0]?.id ?? 'bell',
-    soundBreakId: sounds[0]?.id ?? 'chime',
+    soundFocusId: preferences.defaultSounds?.intervalFocus ?? sounds[1]?.id ?? sounds[0]?.id ?? 'bell',
+    soundBreakId: preferences.defaultSounds?.intervalBreak ?? sounds[0]?.id ?? 'chime',
     windows: [
       {
         id: generateId('win'),
@@ -100,10 +116,50 @@ const SettingsApp = () => {
       },
     ],
   });
+  const [previewingSoundId, setPreviewingSoundId] = useState<string | null>(null);
 
   useEffect(() => {
-    setTimerDraft((prev) => ({ ...prev, soundId: prev.soundId ?? sounds[0]?.id ?? 'chime' }));
-  }, [sounds]);
+    setTimerDraft((prev) => {
+      const hasSound = prev.soundId && sounds.some((sound) => sound.id === prev.soundId);
+      if (hasSound) return prev;
+      return {
+        ...prev,
+        soundId: preferences.defaultSounds.quick ?? sounds[0]?.id ?? 'chime',
+      };
+    });
+  }, [sounds, preferences.defaultSounds.quick]);
+
+  useEffect(() => {
+    setSlotDraft((prev) => {
+      const hasSound = prev.soundId && sounds.some((sound) => sound.id === prev.soundId);
+      if (hasSound) return prev;
+      return {
+        ...prev,
+        soundId: preferences.defaultSounds.timetable ?? sounds[0]?.id ?? 'chime',
+      };
+    });
+  }, [sounds, preferences.defaultSounds.timetable]);
+
+  useEffect(() => {
+    setIntervalDraft((prev) => {
+      let nextFocus = prev.soundFocusId;
+      let nextBreak = prev.soundBreakId;
+      if (!nextFocus || !sounds.some((sound) => sound.id === nextFocus)) {
+        nextFocus = preferences.defaultSounds.intervalFocus ?? sounds[0]?.id ?? 'bell';
+      }
+      if (!nextBreak || !sounds.some((sound) => sound.id === nextBreak)) {
+        nextBreak = preferences.defaultSounds.intervalBreak ?? sounds[0]?.id ?? 'chime';
+      }
+      if (nextFocus === prev.soundFocusId && nextBreak === prev.soundBreakId) {
+        return prev;
+      }
+      return {
+        ...prev,
+        soundFocusId: nextFocus,
+        soundBreakId: nextBreak,
+      };
+    });
+  }, [sounds, preferences.defaultSounds.intervalFocus, preferences.defaultSounds.intervalBreak]);
 
   const navItems = useMemo(
     () => [
@@ -113,6 +169,21 @@ const SettingsApp = () => {
       { id: 'sounds', icon: Music2, label: t('settings.sounds'), description: t('settings.soundsDesc') },
       { id: 'preferences', icon: SlidersHorizontal, label: t('settings.preferences'), description: t('settings.preferencesDesc') },
     ],
+    [t],
+  );
+
+  const curatedSuggestions = useMemo(
+    () => CURATED_SOUNDS.filter((candidate) => !sounds.some((sound) => sound.id === candidate.id)),
+    [sounds],
+  );
+
+  const defaultSoundLabels = useMemo<Record<DefaultSoundKey, string>>(
+    () => ({
+      quick: t('sounds.defaultQuick'),
+      timetable: t('sounds.defaultTimetable'),
+      intervalFocus: t('sounds.defaultFocus'),
+      intervalBreak: t('sounds.defaultBreak'),
+    }),
     [t],
   );
   const [now, setNow] = useState(Date.now());
@@ -237,6 +308,41 @@ const SettingsApp = () => {
       windows: prev.windows?.filter((window) => window.id !== id),
     }));
   };
+
+  const handleSoundPreview = useCallback(
+    async (sound: SoundProfile) => {
+      const runtime = globalThis.chrome?.runtime;
+      if (!runtime?.sendMessage) return;
+      setPreviewingSoundId(sound.id);
+      try {
+        await runtime.sendMessage({ type: 'sounds:preview', payload: { sound } });
+      } catch (error) {
+        console.error('Failed to preview sound', error);
+      } finally {
+        setPreviewingSoundId((current) => (current === sound.id ? null : current));
+      }
+    },
+    [],
+  );
+
+  const handleSetDefaultSound = useCallback(
+    (key: DefaultSoundKey, soundId: string) => {
+      updatePreferences({
+        defaultSounds: {
+          ...preferences.defaultSounds,
+          [key]: soundId,
+        },
+      });
+    },
+    [preferences.defaultSounds, updatePreferences],
+  );
+
+  const handleAddCuratedSound = useCallback(
+    (sound: SoundProfile) => {
+      upsertSound(sound);
+    },
+    [upsertSound],
+  );
 
   const handleSoundUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -882,38 +988,159 @@ const SettingsApp = () => {
     </section>
   );
 
-  const renderSounds = () => (
-    <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-800">{t('settings.sounds')}</h2>
-          <p className="text-sm text-slate-500">{t('settings.soundsDesc')}</p>
-        </div>
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-full border border-dashed border-primary-300 px-3 py-1 text-sm text-primary-600"
-          onClick={() => uploaderRef.current?.click()}
-        >
-          <Upload size={14} /> Upload
-        </button>
-      </div>
-      <div className="space-y-2 text-sm text-slate-500">
-        {sounds.map((sound) => (
-          <div key={sound.id} className="flex items-center justify-between rounded-2xl border border-slate-100 bg-white/90 px-4 py-3">
-            <div>
-              <p className="font-semibold text-slate-700">{sound.label}</p>
-              <p className="text-xs text-slate-400">{sound.description ?? sound.type}</p>
-            </div>
-            {sound.type === 'custom' && (
-              <button type="button" className="text-xs text-red-500" onClick={() => removeSound(sound.id)}>
-                {t('common.delete')}
-              </button>
-            )}
+  const renderSounds = () => {
+    const resolveSoundLabel = (soundId?: string) =>
+      sounds.find((sound) => sound.id === soundId)?.label ?? t('sounds.unassigned');
+
+    return (
+      <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">{t('settings.sounds')}</h2>
+            <p className="text-sm text-slate-500">{t('settings.soundsDesc')}</p>
           </div>
-        ))}
-      </div>
-    </section>
-  );
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-full border border-dashed border-primary-300 px-3 py-1 text-sm font-medium text-primary-600"
+            onClick={() => uploaderRef.current?.click()}
+          >
+            <Upload size={14} />
+            {t('sounds.upload')}
+          </button>
+        </div>
+        <div className="rounded-2xl bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t('sounds.currentDefaults')}</p>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            {defaultSoundOrder.map((key) => (
+              <div key={key} className="rounded-2xl border border-slate-100 bg-white/80 px-3 py-2">
+                <p className="text-xs uppercase tracking-wide text-slate-400">{defaultSoundLabels[key]}</p>
+                <p className="text-sm font-semibold text-slate-700">{resolveSoundLabel(preferences.defaultSounds[key])}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-3 text-sm text-slate-500">
+          {sounds.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-slate-200 bg-white/60 px-4 py-3 text-center text-xs">
+              {t('sounds.empty')}
+            </p>
+          )}
+          {sounds.map((sound) => {
+            const isPreviewing = previewingSoundId === sound.id;
+            return (
+              <div
+                key={sound.id}
+                className="flex flex-col gap-3 rounded-2xl border border-slate-100 bg-white/90 px-4 py-3 shadow-soft md:flex-row md:items-center md:justify-between"
+              >
+                <div>
+                  <p className="font-semibold text-slate-700">{sound.label}</p>
+                  <p className="text-xs text-slate-400">{sound.description ?? sound.type}</p>
+                  {sound.tags?.length ? (
+                    <div className="mt-2 flex flex-wrap gap-1 text-[10px] uppercase tracking-wide text-slate-400">
+                      {sound.tags.map((tag) => (
+                        <span key={`${sound.id}-${tag}`} className="rounded-full bg-slate-100 px-2 py-0.5">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+                <div className="flex flex-col gap-2 md:items-end">
+                  <button
+                    type="button"
+                    onClick={() => handleSoundPreview(sound)}
+                    disabled={isPreviewing}
+                    className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600 transition hover:border-primary-200 hover:text-primary-600 disabled:opacity-50"
+                  >
+                    <Play size={12} className={isPreviewing ? 'text-primary-500' : ''} />
+                    {isPreviewing ? t('sounds.previewing') : t('sounds.preview')}
+                  </button>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {defaultSoundOrder.map((key) => {
+                      const isActive = preferences.defaultSounds[key] === sound.id;
+                      return (
+                        <button
+                          key={`${sound.id}-${key}`}
+                          type="button"
+                          onClick={() => handleSetDefaultSound(key, sound.id)}
+                          disabled={isActive}
+                          className={`rounded-full border px-3 py-1 transition ${
+                            isActive
+                              ? 'border-primary-500 bg-primary-50 text-primary-700'
+                              : 'border-slate-200 text-slate-500 hover:border-primary-200 hover:text-primary-600'
+                          } disabled:cursor-default`}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            {isActive && <CheckCircle2 size={12} />}
+                            {isActive
+                              ? t('sounds.currentFor', { target: defaultSoundLabels[key] })
+                              : t('sounds.setFor', { target: defaultSoundLabels[key] })}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {sound.type === 'custom' && (
+                    <button type="button" className="text-xs text-red-500" onClick={() => removeSound(sound.id)}>
+                      {t('common.delete')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {curatedSuggestions.length > 0 && (
+          <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <Sparkles size={16} className="text-primary-500" />
+              {t('sounds.curatedTitle')}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">{t('sounds.curatedDesc')}</p>
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {curatedSuggestions.map((sound) => {
+                const isPreviewing = previewingSoundId === sound.id;
+                return (
+                  <div key={sound.id} className="rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-soft">
+                    <p className="text-sm font-semibold text-slate-700">{sound.label}</p>
+                    <p className="text-xs text-slate-400">{sound.description ?? sound.type}</p>
+                    {sound.tags?.length ? (
+                      <div className="mt-2 flex flex-wrap gap-1 text-[10px] uppercase tracking-wide text-slate-400">
+                        {sound.tags.map((tag) => (
+                          <span key={`${sound.id}-curated-${tag}`} className="rounded-full bg-slate-100 px-2 py-0.5">
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
+                      <button
+                        type="button"
+                        onClick={() => handleSoundPreview(sound)}
+                        disabled={isPreviewing}
+                        className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-1 text-slate-600 transition hover:border-primary-200 hover:text-primary-600 disabled:opacity-50"
+                      >
+                        <Play size={12} />
+                        {isPreviewing ? t('sounds.previewing') : t('sounds.preview')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleAddCuratedSound(sound)}
+                        className="inline-flex items-center gap-1 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-primary-700 transition hover:border-primary-300"
+                      >
+                        <PlusCircle size={12} />
+                        {t('sounds.addToLibrary')}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  };
 
   const renderPreferences = () => (
     <section className="space-y-6 rounded-3xl border border-slate-100 bg-white p-6 shadow-soft">

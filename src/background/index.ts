@@ -1,6 +1,6 @@
 import { STORAGE_KEY } from '../shared/state/defaults';
 import { createInitialState } from '../shared/state/initialState';
-import type { ReminderStoreState } from '../shared/types';
+import type { ReminderStoreState, SoundProfile } from '../shared/types';
 import { calculateUpcomingEvents } from '../shared/utils/scheduler';
 import type { ReminderEvent } from '../shared/utils/scheduler';
 
@@ -36,9 +36,7 @@ const ensureOffscreen = async () => {
   });
 };
 
-const playSound = async (event: ReminderEvent) => {
-  const sound = cachedState.sounds.find((item) => item.id === event.soundId) ?? cachedState.sounds[0];
-  if (!sound) return;
+const triggerSoundPlayback = async (sound: SoundProfile) => {
   await ensureOffscreen();
   await chrome.runtime.sendMessage({
     type: 'audio:play',
@@ -47,6 +45,12 @@ const playSound = async (event: ReminderEvent) => {
       volume: cachedState.preferences.volume,
     },
   });
+};
+
+const playSound = async (event: ReminderEvent) => {
+  const sound = cachedState.sounds.find((item) => item.id === event.soundId) ?? cachedState.sounds[0];
+  if (!sound) return;
+  await triggerSoundPlayback(sound);
 };
 
 const dispatchNotification = async (event: ReminderEvent) => {
@@ -109,6 +113,17 @@ chrome.action.onClicked.addListener(() => {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'reminders:sync') {
     scheduleAlarms().then(() => sendResponse(true));
+    return true;
+  }
+  if (message?.type === 'sounds:preview') {
+    const { sound } = message.payload as { sound: SoundProfile };
+    getPersistedState()
+      .then(() => triggerSoundPlayback(sound))
+      .then(() => sendResponse(true))
+      .catch((error) => {
+        console.error('Failed to preview sound', error);
+        sendResponse(false);
+      });
     return true;
   }
   return undefined;

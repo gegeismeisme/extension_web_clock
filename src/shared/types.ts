@@ -8,6 +8,7 @@ export interface SoundProfile {
   type: 'builtin' | 'custom';
   description?: string;
   dataUrl?: string;
+  tags?: string[];
 }
 
 export interface CountdownTimer {
@@ -76,6 +77,12 @@ export interface PreferencesState {
   defaultLeadMinutes: number;
   notificationsEnabled: boolean;
   volume: number;
+  defaultSounds: {
+    quick: string;
+    timetable: string;
+    intervalFocus: string;
+    intervalBreak: string;
+  };
 }
 
 export interface ReminderStoreState {

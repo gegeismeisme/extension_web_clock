@@ -71,5 +71,22 @@
     "notifications": "Desktop notifications",
     "volume": "Master volume",
     "defaultLead": "Default lead minutes"
+  },
+  "sounds": {
+    "upload": "Upload audio",
+    "currentDefaults": "Current defaults",
+    "unassigned": "Not set",
+    "empty": "No sounds yet. Upload or pick from curated examples.",
+    "preview": "Preview",
+    "previewing": "Playing…",
+    "setFor": "Set {{target}}",
+    "currentFor": "{{target}} default",
+    "curatedTitle": "Curated examples",
+    "curatedDesc": "Drop-in tones tuned for schools, workouts, and focus sessions.",
+    "addToLibrary": "Add to library",
+    "defaultQuick": "Quick timers",
+    "defaultTimetable": "Timetable bells",
+    "defaultFocus": "Interval focus",
+    "defaultBreak": "Interval break"
   }
 }

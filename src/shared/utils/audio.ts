@@ -7,6 +7,10 @@ export const BUILTIN_SOUND_PRESETS: Record<
   chime: { type: 'sine', frequency: 880, duration: 1.6 },
   bell: { type: 'triangle', frequency: 523.25, duration: 2.2 },
   exercise: { type: 'square', frequency: 392, duration: 1.8 },
+  gong: { type: 'sine', frequency: 196, duration: 3 },
+  woodblock: { type: 'square', frequency: 660, duration: 0.8 },
+  digital: { type: 'sawtooth', frequency: 1046.5, duration: 0.7 },
+  pulse: { type: 'triangle', frequency: 512, duration: 1.4 },
 };
 
 export const playBuiltinOscillator = (ctx: AudioContext, soundId: string, volume: number) => {

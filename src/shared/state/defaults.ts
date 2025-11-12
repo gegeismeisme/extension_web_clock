@@ -15,18 +15,53 @@ export const DEFAULT_SOUNDS: SoundProfile[] = [
     label: 'Chime',
     type: 'builtin',
     description: 'Soft single bell',
+    tags: ['gentle', 'default'],
   },
   {
     id: 'bell',
     label: 'Bell',
     type: 'builtin',
     description: 'Classic school bell',
+    tags: ['school', 'bright'],
   },
   {
     id: 'exercise',
     label: 'Exercise',
     type: 'builtin',
     description: 'Upbeat routine cue',
+    tags: ['energy'],
+  },
+];
+
+export const CURATED_SOUNDS: SoundProfile[] = [
+  ...DEFAULT_SOUNDS,
+  {
+    id: 'gong',
+    label: 'Temple Gong',
+    type: 'builtin',
+    description: 'Deep resonant hit',
+    tags: ['bold', 'mindfulness'],
+  },
+  {
+    id: 'woodblock',
+    label: 'Woodblock',
+    type: 'builtin',
+    description: 'Sharp wooden knock',
+    tags: ['percussion'],
+  },
+  {
+    id: 'digital',
+    label: 'Digital Ping',
+    type: 'builtin',
+    description: 'Modern notification ping',
+    tags: ['digital', 'short'],
+  },
+  {
+    id: 'pulse',
+    label: 'Pulse Sweep',
+    type: 'builtin',
+    description: 'Rising synth sweep',
+    tags: ['synth', 'focus'],
   },
 ];
 
@@ -37,6 +72,12 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   defaultLeadMinutes: 5,
   notificationsEnabled: true,
   volume: 0.8,
+  defaultSounds: {
+    quick: 'chime',
+    timetable: 'bell',
+    intervalFocus: 'bell',
+    intervalBreak: 'chime',
+  },
 };
 
 export const SAMPLE_TIMETABLE: TimetableSlot[] = [
