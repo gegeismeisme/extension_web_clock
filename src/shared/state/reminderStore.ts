@@ -272,7 +272,7 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
     })),
     {
       name: STORAGE_KEY,
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => chromeStateStorage),
       partialize: (state) => ({
         countdowns: state.countdowns,
@@ -286,17 +286,18 @@ export const useReminderStore = create<ReminderStoreState & ReminderStoreActions
       migrate: (persistedState: unknown, version) => {
         if (!persistedState) return persistedState;
         const state = persistedState as Partial<ReminderStoreState>;
+        const preferences = { ...DEFAULT_PREFERENCES, ...state.preferences };
         if (version < 2) {
-          return {
-            ...state,
-            preferences: {
-              ...DEFAULT_PREFERENCES,
-              ...state.preferences,
-              defaultSounds: state.preferences?.defaultSounds ?? DEFAULT_PREFERENCES.defaultSounds,
-            },
-          };
+          preferences.defaultSounds = state.preferences?.defaultSounds ?? DEFAULT_PREFERENCES.defaultSounds;
         }
-        return persistedState;
+        if (version < 3) {
+          preferences.vibrationEnabled = state.preferences?.vibrationEnabled ?? DEFAULT_PREFERENCES.vibrationEnabled;
+          preferences.badgeMode = state.preferences?.badgeMode ?? DEFAULT_PREFERENCES.badgeMode;
+        }
+        return {
+          ...state,
+          preferences,
+        };
       },
       onRehydrateStorage: () => (state, error) => {
         if (error) {

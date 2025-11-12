@@ -37,5 +37,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     })();
     return true;
   }
+  if (message?.type === 'haptics:buzz') {
+    const { pattern } = message.payload as { pattern: number[] };
+    if (navigator.vibrate) {
+      navigator.vibrate(pattern);
+    }
+    sendResponse(true);
+    return true;
+  }
   return undefined;
 });

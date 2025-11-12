@@ -2,6 +2,8 @@ export type LanguageCode = 'en' | 'zh';
 
 export type ThemeMode = 'system' | 'light' | 'dark' | 'contrast';
 
+export type BadgeMode = 'off' | 'next' | 'count';
+
 export interface SoundProfile {
   id: string;
   label: string;
@@ -83,6 +85,8 @@ export interface PreferencesState {
     intervalFocus: string;
     intervalBreak: string;
   };
+  vibrationEnabled: boolean;
+  badgeMode: BadgeMode;
 }
 
 export interface ReminderStoreState {
@@ -94,4 +98,14 @@ export interface ReminderStoreState {
   timetableTemplates: TimetableTemplate[];
   preferences: PreferencesState;
   hasHydrated: boolean;
+}
+
+export interface NotificationLogEntry {
+  id: string;
+  label: string;
+  triggerAt: number;
+  firedAt: number;
+  type: 'countdown' | 'timetable' | 'interval';
+  soundId: string;
+  lead?: boolean;
 }

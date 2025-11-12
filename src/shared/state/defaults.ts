@@ -8,6 +8,7 @@ import type {
 } from '../types';
 
 export const STORAGE_KEY = 'webclock-state';
+export const NOTIFICATION_HISTORY_KEY = 'webclock:notification-history';
 
 export const DEFAULT_SOUNDS: SoundProfile[] = [
   {
@@ -78,6 +79,8 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
     intervalFocus: 'bell',
     intervalBreak: 'chime',
   },
+  vibrationEnabled: false,
+  badgeMode: 'next',
 };
 
 export const SAMPLE_TIMETABLE: TimetableSlot[] = [

@@ -69,8 +69,24 @@
   },
   "preferences": {
     "notifications": "桌面通知",
+    "vibration": "震动提示",
+    "badgeLabel": "图标角标",
+    "badgeHint": "选择扩展图标上显示的内容。",
+    "badgeOff": "隐藏",
+    "badgeNext": "下个定时",
+    "badgeCount": "提醒数量",
     "volume": "全局音量",
-    "defaultLead": "默认提前分钟"
+    "defaultLead": "默认提前分钟",
+    "historyTitle": "提醒记录",
+    "historySubtitle": "此设备最近触发的提醒",
+    "historyEmpty": "暂时没有记录。",
+    "clearHistory": "清空记录",
+    "historyLead": "提前",
+    "historyType": {
+      "countdown": "快速定时",
+      "timetable": "课程提醒",
+      "interval": "间隔提醒"
+    }
   },
   "sounds": {
     "upload": "上传提示音",

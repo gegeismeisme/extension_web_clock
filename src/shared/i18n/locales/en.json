@@ -69,8 +69,24 @@
   },
   "preferences": {
     "notifications": "Desktop notifications",
+    "vibration": "Vibration buzz",
+    "badgeLabel": "Toolbar badge",
+    "badgeHint": "Choose what the extension badge should display.",
+    "badgeOff": "Hidden",
+    "badgeNext": "Next timer ETA",
+    "badgeCount": "Event count",
     "volume": "Master volume",
-    "defaultLead": "Default lead minutes"
+    "defaultLead": "Default lead minutes",
+    "historyTitle": "Notification history",
+    "historySubtitle": "Most recent reminders fired on this device",
+    "historyEmpty": "No reminders fired yet.",
+    "clearHistory": "Clear history",
+    "historyLead": "Lead",
+    "historyType": {
+      "countdown": "Countdown",
+      "timetable": "Timetable",
+      "interval": "Interval"
+    }
   },
   "sounds": {
     "upload": "Upload audio",

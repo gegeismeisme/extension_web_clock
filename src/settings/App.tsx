@@ -18,12 +18,12 @@ import { usePreferences } from '../shared/hooks/usePreferences';
 import LanguageSwitcher from '../shared/components/LanguageSwitcher';
 import ThemeToggle from '../shared/components/ThemeToggle';
 import { useStoreHydration } from '../shared/hooks/useStoreHydration';
-import type { SoundProfile, TimetableSlot } from '../shared/types';
+import type { NotificationLogEntry, SoundProfile, TimetableSlot } from '../shared/types';
 import '../styles/global.css';
 import { useTranslation } from '../shared/i18n';
 import { generateId } from '../shared/utils/id';
 import { clampToWindow, minutesBetween } from '../shared/utils/time';
-import { CURATED_SOUNDS } from '../shared/state/defaults';
+import { CURATED_SOUNDS, NOTIFICATION_HISTORY_KEY } from '../shared/state/defaults';
 
 const weekdays = [
   { value: 1, label: 'Mon' },
@@ -117,6 +117,7 @@ const SettingsApp = () => {
     ],
   });
   const [previewingSoundId, setPreviewingSoundId] = useState<string | null>(null);
+  const [notificationHistory, setNotificationHistory] = useState<NotificationLogEntry[]>([]);
 
   useEffect(() => {
     setTimerDraft((prev) => {
@@ -161,6 +162,39 @@ const SettingsApp = () => {
     });
   }, [sounds, preferences.defaultSounds.intervalFocus, preferences.defaultSounds.intervalBreak]);
 
+  useEffect(() => {
+    const runtimeChrome = globalThis.chrome;
+    if (!runtimeChrome?.storage?.local) return;
+    const key = NOTIFICATION_HISTORY_KEY;
+    let mounted = true;
+
+    const loadHistory = async () => {
+      try {
+        const result = await runtimeChrome.storage.local.get([key]);
+        if (mounted) {
+          setNotificationHistory((result?.[key] as NotificationLogEntry[]) ?? []);
+        }
+      } catch (error) {
+        console.error('Failed to load notification history', error);
+      }
+    };
+
+    loadHistory();
+
+    const handleStorageChange = (changes: Record<string, chrome.storage.StorageChange>, areaName: chrome.storage.AreaName) => {
+      if (areaName === 'local' && Object.prototype.hasOwnProperty.call(changes, key)) {
+        setNotificationHistory((changes[key].newValue as NotificationLogEntry[]) ?? []);
+      }
+    };
+
+    runtimeChrome.storage.onChanged.addListener(handleStorageChange);
+
+    return () => {
+      mounted = false;
+      runtimeChrome.storage.onChanged.removeListener(handleStorageChange);
+    };
+  }, []);
+
   const navItems = useMemo(
     () => [
       { id: 'quick', icon: AlarmClock, label: t('settings.quickTimers'), description: t('settings.quickTimersDesc') },
@@ -184,6 +218,15 @@ const SettingsApp = () => {
       intervalFocus: t('sounds.defaultFocus'),
       intervalBreak: t('sounds.defaultBreak'),
     }),
+    [t],
+  );
+
+  const badgeModeOptions = useMemo(
+    () => [
+      { value: 'off', label: t('preferences.badgeOff') },
+      { value: 'next', label: t('preferences.badgeNext') },
+      { value: 'count', label: t('preferences.badgeCount') },
+    ],
     [t],
   );
   const [now, setNow] = useState(Date.now());
@@ -342,6 +385,27 @@ const SettingsApp = () => {
       upsertSound(sound);
     },
     [upsertSound],
+  );
+
+  const handleClearNotificationHistory = useCallback(async () => {
+    const runtimeChrome = globalThis.chrome;
+    if (!runtimeChrome?.storage?.local) return;
+    try {
+      await runtimeChrome.storage.local.set({ [NOTIFICATION_HISTORY_KEY]: [] });
+    } catch (error) {
+      console.error('Failed to clear notification history', error);
+    }
+  }, []);
+
+  const formatHistoryTimestamp = useCallback(
+    (timestamp: number) =>
+      new Date(timestamp).toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [],
   );
 
   const handleSoundUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1148,35 +1212,102 @@ const SettingsApp = () => {
         <h2 className="text-lg font-semibold text-slate-800">{t('settings.preferences')}</h2>
         <p className="text-sm text-slate-500">{t('settings.preferencesDesc')}</p>
       </div>
-      <label className="flex items-center justify-between text-sm text-slate-600">
-        {t('preferences.notifications')}
-        <input
-          type="checkbox"
-          checked={preferences.notificationsEnabled}
-          onChange={(event) => updatePreferences({ notificationsEnabled: event.target.checked })}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm text-slate-600">
-        {t('preferences.volume')}
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={preferences.volume}
-          onChange={(event) => updatePreferences({ volume: Number(event.target.value) })}
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm text-slate-600">
-        {t('preferences.defaultLead')}
-        <input
-          type="number"
-          min={0}
-          className="rounded-2xl border border-slate-200 px-3 py-2"
-          value={preferences.defaultLeadMinutes}
-          onChange={(event) => updatePreferences({ defaultLeadMinutes: Number(event.target.value) })}
-        />
-      </label>
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          {t('preferences.notifications')}
+          <input
+            type="checkbox"
+            checked={preferences.notificationsEnabled}
+            onChange={(event) => updatePreferences({ notificationsEnabled: event.target.checked })}
+          />
+        </label>
+        <label className="flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          {t('preferences.vibration')}
+          <input
+            type="checkbox"
+            checked={preferences.vibrationEnabled}
+            onChange={(event) => updatePreferences({ vibrationEnabled: event.target.checked })}
+            disabled={!preferences.notificationsEnabled}
+          />
+        </label>
+        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          {t('preferences.badgeLabel')}
+          <select
+            className="rounded-2xl border border-slate-200 px-3 py-2 text-sm"
+            value={preferences.badgeMode}
+            onChange={(event) => updatePreferences({ badgeMode: event.target.value as typeof preferences.badgeMode })}
+          >
+            {badgeModeOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-slate-400">{t('preferences.badgeHint')}</p>
+        </label>
+        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600">
+          {t('preferences.volume')}
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={preferences.volume}
+            onChange={(event) => updatePreferences({ volume: Number(event.target.value) })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-600 md:col-span-2">
+          {t('preferences.defaultLead')}
+          <input
+            type="number"
+            min={0}
+            className="rounded-2xl border border-slate-200 px-3 py-2"
+            value={preferences.defaultLeadMinutes}
+            onChange={(event) => updatePreferences({ defaultLeadMinutes: Number(event.target.value) })}
+          />
+        </label>
+      </div>
+      <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-700">{t('preferences.historyTitle')}</h3>
+            <p className="text-xs text-slate-500">{t('preferences.historySubtitle')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleClearNotificationHistory}
+            disabled={notificationHistory.length === 0}
+            className="text-xs font-semibold text-slate-500 disabled:opacity-40"
+          >
+            {t('preferences.clearHistory')}
+          </button>
+        </div>
+        {notificationHistory.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-400">
+            {t('preferences.historyEmpty')}
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {notificationHistory.map((item) => (
+              <li
+                key={item.id}
+                className="flex items-center justify-between rounded-2xl border border-white bg-white/90 px-4 py-3 text-sm text-slate-600 shadow-soft"
+              >
+                <div>
+                  <p className="font-semibold text-slate-700">{item.label}</p>
+                  <p className="text-xs text-slate-400">{formatHistoryTimestamp(item.firedAt)}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5">{t(`preferences.historyType.${item.type}`)}</span>
+                  {item.lead ? (
+                    <span className="rounded-full bg-primary-50 px-2 py-0.5 text-primary-600">{t('preferences.historyLead')}</span>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   );
 
