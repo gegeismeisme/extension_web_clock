@@ -49,6 +49,7 @@
 - The UI is a single React 19 + Tailwind app rendered inside `settings.html`, with bilingual copy via a custom i18n provider.
 - Audio includes oscillator presets and uploaded base64 assets decoded in the offscreen context.
 - QA harness: `npm run test` executes Vitest (V8 coverage via `@vitest/coverage-v8`) against shared logic.
+- QA & release guide lives at `docs/QA.md` (commands, smoke checklist, release steps).
 
 ## 7. Risks and Mitigation
 - **Scheduling drift** - add regression tests for `calculateUpcomingEvents` before QA sprint.
@@ -60,3 +61,8 @@
 1. Expand automated coverage (more unit specs, add smoke E2E) and wire Lighthouse/ARIA checks.
 2. Document QA + release process (test matrix, signing steps, `npm run test` guidance).
 3. Prepare packaging: promo images, manifest review, store description, and changelog template.
+
+## 9. Outstanding & Upcoming
+- **Testing gap**: persistence/i18n/notification-center flows still lack specs. Goal: cover core Zustand actions + UI-specific hooks.
+- **Accessibility & performance**: need Lighthouse/ARIA automation plus manual screen-reader verification.
+- **Packaging**: promo imagery, store copy, manifest polish, and zipped build still pending.
