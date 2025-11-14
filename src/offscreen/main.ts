@@ -3,15 +3,22 @@ import { decodeCustomAudio, playBuiltinOscillator } from '../shared/utils/audio'
 
 let ctx: AudioContext | null = null;
 
-const ensureContext = () => {
+const ensureContext = async () => {
   if (!ctx) {
     ctx = new AudioContext();
+  }
+  if (ctx.state === 'suspended') {
+    try {
+      await ctx.resume();
+    } catch (error) {
+      console.error('Failed to resume audio context', error);
+    }
   }
   return ctx;
 };
 
 const playCustomSound = async (sound: SoundProfile, volume: number) => {
-  const audioContext = ensureContext();
+  const audioContext = await ensureContext();
   const buffer = await decodeCustomAudio(audioContext, sound);
   if (!buffer) return;
   const source = audioContext.createBufferSource();
@@ -28,7 +35,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const { sound, volume } = message.payload as { sound: SoundProfile; volume: number };
     (async () => {
       if (sound.type === 'builtin') {
-        const audioContext = ensureContext();
+        const audioContext = await ensureContext();
         playBuiltinOscillator(audioContext, sound.id, volume);
       } else {
         await playCustomSound(sound, volume);
